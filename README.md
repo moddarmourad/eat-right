@@ -31,6 +31,8 @@ Before enabling checkout:
 
 `sync: false` in `render.yaml` intentionally requires the secret values to be entered in Render. A deployment without the environment variables or database migration will not support account-based unlocks or checkout.
 
+The Blueprint installs dev dependencies during the build because Next.js needs TypeScript to complete production compilation; the running service still uses `NODE_ENV=production`.
+
 ## Checks
 
 ```bash
