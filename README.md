@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Sportlab
 
-## Getting Started
+Sportlab is a Next.js app with a standalone workout, nutrition, and progress interface at `/index.html`. Paid discipline access is attached to a Supabase account and only granted after Ziina confirms payment server-side.
 
-First, run the development server:
+## Local development
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The app runs at `http://localhost:3000`. Account and payment routes require the server environment variables listed below.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Render deployment
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Create a **new Web Service** from this repository and use the included `render.yaml` Blueprint configuration. Do not replace the existing static site. Configure these values in the Render dashboard as secrets or private environment values; never commit them or paste them into chat:
 
-## Learn More
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `ZIINA_API_KEY`
+- `ZIINA_WEBHOOK_SECRET`
 
-To learn more about Next.js, take a look at the following resources:
+Before enabling checkout:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Apply `supabase/migrations/202603240001_discipline_entitlements.sql` to the Supabase project used by this service.
+2. Set the Supabase Auth site URL and allowed redirect URLs for the deployed app. If Vercel is also used, allow its app URL there too.
+3. Configure the Ziina webhook to call `https://<render-host>/api/ziina-webhook` and use the corresponding webhook signing secret as `ZIINA_WEBHOOK_SECRET`.
+4. Add the deployed domain to the Ziina merchant configuration for embedded checkout. Card and wallet methods, including Apple Pay and Google Pay, are shown only when enabled and supported for the merchant account, domain, browser, and device.
+5. For Apple Pay domain verification, obtain the exact association-file contents from Ziina and place them at `public/.well-known/apple-developer-merchantid-domain-association`. The app serves that path as `text/plain`. Do not create a placeholder file; Ziina must approve the actual domain.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`sync: false` in `render.yaml` intentionally requires the secret values to be entered in Render. A deployment without the environment variables or database migration will not support account-based unlocks or checkout.
 
-## Deploy on Vercel
+## Checks
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run lint
+npm run build
+```

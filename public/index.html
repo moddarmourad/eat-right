@@ -130,6 +130,13 @@
 
       let state;
       let adminUnlocked = false;
+      let accountSession = null;
+      let accountChecking = true;
+      let accountMode = 'login';
+      let accountMessage = '';
+      let ownedDisciplines = new Set();
+      let activeCheckout = null;
+      let checkoutVerifying = false;
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         state = Object.assign({}, defaultState, raw ? JSON.parse(raw) : {});
@@ -467,6 +474,8 @@
       function renderWorkoutsTab() {
         const selectedSport = state.workoutForm.sport;
         const isPaid = paidDisciplines.has(selectedSport);
+        const isOwned = ownedDisciplines.has(selectedSport);
+        const needsCheckout = isPaid && !isOwned;
         const workouts = state.workouts;
         return `
           <div class="space-y-5">
@@ -501,7 +510,7 @@
               <form id="workout-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label class="text-xs text-slate-400">Discipline
                   <select name="sport" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
-                    ${workoutDisciplines.map(sport => `<option value="${esc(sport)}" ${selectedSport === sport ? 'selected' : ''}>${esc(sport)}${paidDisciplines.has(sport) ? ' · AED 120 one-time' : ' · Free'}</option>`).join('')}
+                    ${workoutDisciplines.map(sport => `<option value="${esc(sport)}" ${selectedSport === sport ? 'selected' : ''}>${esc(sport)}${paidDisciplines.has(sport) ? (ownedDisciplines.has(sport) ? ' · Unlocked' : ' · AED 120 one-time') : ' · Free'}</option>`).join('')}
                   </select>
                 </label>
                 <label class="text-xs text-slate-400">Training location
@@ -529,12 +538,28 @@
                 </div>
                 ${isPaid ? `
                   <div class="sm:col-span-2 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
-                    <p class="font-semibold text-amber-200">${esc(selectedSport)} · AED 120 one-time</p>
-                    <p class="mt-1 text-sm text-slate-300">This discipline unlocks forever after verified payment. Secure checkout is not connected yet, so no payment will be started.</p>
+                    <p class="font-semibold ${isOwned ? 'text-cyan-200' : 'text-amber-200'}">${esc(selectedSport)}${isOwned ? ' · Unlocked' : ' · AED 120 one-time'}</p>
+                    <p class="mt-1 text-sm text-slate-300">${isOwned ? 'This discipline is unlocked on your account.' : 'Sign in to your account, then pay securely on this page. The unlock is saved to your account after Ziina confirms payment.'}</p>
                   </div>
                 ` : ''}
-                <button type="submit" ${isPaid ? 'disabled' : ''} class="sm:col-span-2 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50">${isPaid ? 'Secure checkout not available yet' : 'Generate & save workout'}</button>
+                ${needsCheckout
+                  ? `<button type="button" data-buy-discipline="${esc(selectedSport)}" class="sm:col-span-2 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Unlock ${esc(selectedSport)} · AED 120</button>`
+                  : '<button type="submit" class="sm:col-span-2 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Generate &amp; save workout</button>'}
               </form>
+              ${state.feedback ? `<p role="status" class="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-cyan-300">${esc(state.feedback)}</p>` : ''}
+              ${activeCheckout ? `
+                <section class="rounded-xl border border-cyan-400/30 bg-slate-950 p-4" aria-label="Secure Ziina checkout">
+                  <div class="mb-3 flex items-center justify-between gap-3">
+                    <div>
+                      <h2 class="font-semibold text-white">Complete your secure payment</h2>
+                      <p class="text-xs text-slate-400">Card and supported digital wallets are handled by Ziina.</p>
+                    </div>
+                    <button type="button" data-close-checkout class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-cyan-400">Close</button>
+                  </div>
+                  <iframe id="ziina-checkout" src="${esc(activeCheckout.embeddedUrl)}" title="Ziina secure payment checkout" class="mx-auto block h-[820px] w-full max-w-[450px] rounded-lg border-0" allow="payment"></iframe>
+                  <button type="button" data-verify-payment ${checkoutVerifying ? 'disabled' : ''} class="mt-3 w-full rounded-xl border border-cyan-400/40 px-4 py-2.5 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10 disabled:cursor-wait disabled:opacity-60">${checkoutVerifying ? 'Verifying payment…' : "I've completed payment — verify unlock"}</button>
+                </section>
+              ` : ''}
             </section>
             <section class="space-y-3">
               <div class="flex items-center justify-between gap-3">
@@ -601,24 +626,42 @@
       }
 
       function renderProfileTab() {
-        const profile = state.userProfile;
+        const name = accountSession && (accountSession.name || accountSession.email);
         return `
           <section class="max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
             <div>
               <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Profile settings</p>
-              <h1 class="font-display text-2xl font-bold text-white mt-1">${profile ? `Welcome, ${esc(profile.name)}` : 'Create your profile'}</h1>
-              <p class="text-sm text-slate-400 mt-1">Your workouts and progress are stored in this browser.</p>
+              <h1 class="font-display text-2xl font-bold text-white mt-1">${name ? `Welcome, ${esc(name)}` : 'Your Sportlab account'}</h1>
+              <p class="text-sm text-slate-400 mt-1">Use your email and password to keep paid discipline unlocks on your account.</p>
             </div>
-            <div role="note" class="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-100">
-              This is a local profile, not secure sign-in. Your data stays on this device and will not sync to another device until account storage is connected.
-            </div>
-            <form id="profile-form" class="space-y-3">
-              <label class="block text-xs text-slate-400">Name
-                <input name="name" required maxlength="60" value="${esc(profile ? profile.name : '')}" placeholder="Your name" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
-              </label>
-              <button type="submit" class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">${profile ? 'Save profile' : 'Create local profile'}</button>
-              ${profile ? '<button type="button" data-remove-profile class="ml-2 rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-300 hover:border-rose-400 hover:text-rose-300">Remove profile</button>' : ''}
-            </form>
+            ${accountSession ? `
+              <div class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 text-sm text-slate-200">
+                Signed in as <span class="font-semibold text-white">${esc(accountSession.email)}</span>.
+                ${ownedDisciplines.size ? `Your unlocked disciplines: ${Array.from(ownedDisciplines).map(esc).join(', ')}.` : 'No paid disciplines unlocked yet.'}
+              </div>
+              <div role="note" class="rounded-xl border border-slate-700 bg-slate-950 p-4 text-sm text-slate-300">
+                Paid unlocks are linked to your account. Workout and progress logs are still stored on this device.
+              </div>
+              <button type="button" id="btn-account-logout" class="rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-300 hover:border-rose-400 hover:text-rose-300">Sign out</button>
+            ` : `
+              ${accountMessage ? `<p role="status" class="rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-amber-200">${esc(accountMessage)}</p>` : ''}
+              <form id="account-form" class="space-y-3">
+                ${accountMode === 'signup' ? `
+                  <label class="block text-xs text-slate-400">Name
+                    <input name="name" required maxlength="60" autocomplete="name" placeholder="Your name" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+                  </label>
+                ` : ''}
+                <label class="block text-xs text-slate-400">Email
+                  <input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+                </label>
+                <label class="block text-xs text-slate-400">Password
+                  <input name="password" type="password" required minlength="8" maxlength="128" autocomplete="${accountMode === 'signup' ? 'new-password' : 'current-password'}" placeholder="At least 8 characters" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+                </label>
+                <button type="submit" ${accountChecking ? 'disabled' : ''} class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 disabled:cursor-wait disabled:opacity-60">${accountChecking ? 'Checking account…' : accountMode === 'signup' ? 'Create account' : 'Sign in'}</button>
+              </form>
+              <button type="button" data-account-mode="${accountMode === 'signup' ? 'login' : 'signup'}" class="text-sm text-cyan-300 hover:underline">${accountMode === 'signup' ? 'Already have an account? Sign in' : 'New to Sportlab? Create an account'}</button>
+              <p class="text-xs text-slate-400">If email confirmation is enabled, verify your address before signing in. Workout and progress logs remain on this device.</p>
+            `}
           </section>
         `;
       }
@@ -706,7 +749,11 @@
           workoutForm.onsubmit = event => {
             event.preventDefault();
             const sport = workoutForm.elements.sport.value;
-            if (paidDisciplines.has(sport)) return;
+            if (paidDisciplines.has(sport) && !ownedDisciplines.has(sport)) {
+              state.feedback = 'Unlock this discipline before generating its workout.';
+              render();
+              return;
+            }
             const location = workoutForm.elements.location.value;
             const gear = state.workoutForm.equipment;
             const blocks = sportTemplates[sport](location === 'Home', gear);
@@ -724,6 +771,29 @@
             render();
           };
         }
+        document.querySelectorAll('[data-buy-discipline]').forEach(button => {
+          button.onclick = () => { void startDisciplineCheckout(button.getAttribute('data-buy-discipline')); };
+        });
+        const closeCheckoutButton = document.querySelector('[data-close-checkout]');
+        if (closeCheckoutButton) closeCheckoutButton.onclick = () => {
+          activeCheckout = null;
+          render();
+        };
+        const verifyPaymentButton = document.querySelector('[data-verify-payment]');
+        if (verifyPaymentButton) verifyPaymentButton.onclick = () => { void verifyActiveCheckout(); };
+        const accountForm = document.getElementById('account-form');
+        if (accountForm) accountForm.onsubmit = event => {
+          event.preventDefault();
+          void submitAccountForm(accountForm);
+        };
+        const accountModeButton = document.querySelector('[data-account-mode]');
+        if (accountModeButton) accountModeButton.onclick = () => {
+          accountMode = accountModeButton.getAttribute('data-account-mode');
+          accountMessage = '';
+          render();
+        };
+        const logoutButton = document.getElementById('btn-account-logout');
+        if (logoutButton) logoutButton.onclick = () => { void signOut(); };
         document.querySelectorAll('[data-gear]').forEach(button => {
           button.onclick = () => {
             const item = button.getAttribute('data-gear');
@@ -748,22 +818,6 @@
           const value = Number(weightForm.elements.weight.value);
           if (!Number.isFinite(value) || value < 20 || value > 500) return;
           state.weights.push({ date: todayISO(), kg: value });
-          save();
-          render();
-        };
-
-        const profileForm = document.getElementById('profile-form');
-        if (profileForm) profileForm.onsubmit = event => {
-          event.preventDefault();
-          const name = profileForm.elements.name.value.trim();
-          if (!name) return;
-          state.userProfile = { name };
-          save();
-          render();
-        };
-        const removeProfile = document.querySelector('[data-remove-profile]');
-        if (removeProfile) removeProfile.onclick = () => {
-          state.userProfile = null;
           save();
           render();
         };
@@ -819,6 +873,172 @@
         };
       }
 
+      async function readApiResponse(response) {
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.toLowerCase().includes('application/json')) {
+          throw new Error(`The server returned an unexpected response (HTTP ${response.status}).`);
+        }
+        return response.json();
+      }
+
+      async function loadEntitlements() {
+        const response = await fetch('/api/entitlements', { cache: 'no-store' });
+        const result = await readApiResponse(response);
+        if (!response.ok || !Array.isArray(result.disciplines)) {
+          throw new Error(result.error || 'Could not load your unlocked disciplines.');
+        }
+        ownedDisciplines = new Set(result.disciplines);
+      }
+
+      async function loadAccount() {
+        try {
+          const response = await fetch('/api/auth', { cache: 'no-store' });
+          const result = await readApiResponse(response);
+          if (!response.ok) throw new Error(result.error || 'Account service is unavailable.');
+          accountSession = result.user;
+          if (accountSession) await loadEntitlements();
+          else ownedDisciplines = new Set();
+          accountMessage = '';
+        } catch (error) {
+          accountMessage = error instanceof Error ? error.message : 'Account service is unavailable.';
+        } finally {
+          accountChecking = false;
+          render();
+        }
+      }
+
+      async function submitAccountForm(form) {
+        const fields = new FormData(form);
+        const payload = {
+          mode: accountMode,
+          email: fields.get('email'),
+          password: fields.get('password'),
+          ...(accountMode === 'signup' ? { name: fields.get('name') } : {})
+        };
+        accountMessage = '';
+        try {
+          const response = await fetch('/api/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const result = await readApiResponse(response);
+          if (response.status === 202 && result.confirmationRequired) {
+            accountMessage = 'Account created. Check your email to confirm the address, then sign in.';
+            accountMode = 'login';
+            render();
+            return;
+          }
+          if (!response.ok || !result.user) throw new Error(result.error || 'Could not sign in.');
+          accountSession = result.user;
+          accountMessage = '';
+          await loadEntitlements();
+          render();
+        } catch (error) {
+          accountMessage = error instanceof Error ? error.message : 'Account service is unavailable.';
+          render();
+        }
+      }
+
+      async function signOut() {
+        try {
+          const response = await fetch('/api/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode: 'logout' })
+          });
+          const result = await readApiResponse(response);
+          if (!response.ok) throw new Error(result.error || 'Could not sign out.');
+          accountSession = null;
+          ownedDisciplines = new Set();
+          activeCheckout = null;
+          accountMessage = '';
+          render();
+        } catch (error) {
+          accountMessage = error instanceof Error ? error.message : 'Could not sign out.';
+          render();
+        }
+      }
+
+      async function startDisciplineCheckout(discipline) {
+        if (!paidDisciplines.has(discipline)) return;
+        if (!accountSession) {
+          accountMessage = 'Sign in or create an account before unlocking a discipline.';
+          state.activeTab = 'profile';
+          save();
+          render();
+          return;
+        }
+        state.feedback = '';
+        try {
+          const response = await fetch('/api/create-discipline-payment', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ discipline })
+          });
+          const result = await readApiResponse(response);
+          if (!response.ok) throw new Error(result.error || 'Could not start secure checkout.');
+          activeCheckout = {
+            intentId: result.intentId,
+            discipline,
+            embeddedUrl: result.embeddedUrl
+          };
+          render();
+        } catch (error) {
+          state.feedback = error instanceof Error ? error.message : 'Could not start secure checkout.';
+          render();
+        }
+      }
+
+      async function verifyActiveCheckout() {
+        const checkout = activeCheckout;
+        if (!checkout || checkoutVerifying) return;
+        checkoutVerifying = true;
+        state.feedback = 'Payment received. Waiting for Ziina to confirm it securely…';
+        render();
+        try {
+          for (let attempt = 0; attempt < 5; attempt++) {
+            const response = await fetch('/api/verify-discipline-payment', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ intentId: checkout.intentId })
+            });
+            const result = await readApiResponse(response);
+            if (!response.ok && response.status !== 202) {
+              throw new Error(result.error || 'Could not verify the payment.');
+            }
+            if (result.verified === true && result.discipline === checkout.discipline) {
+              ownedDisciplines.add(checkout.discipline);
+              activeCheckout = null;
+              state.feedback = `${checkout.discipline} is now unlocked on your account.`;
+              render();
+              await loadEntitlements();
+              render();
+              return;
+            }
+            await new Promise(resolve => setTimeout(resolve, 1500));
+          }
+          state.feedback = 'Ziina has not confirmed the payment yet. Use Verify unlock to check again in a moment.';
+        } catch (error) {
+          state.feedback = error instanceof Error ? error.message : 'Could not verify the payment.';
+        } finally {
+          checkoutVerifying = false;
+          if (activeCheckout) render();
+        }
+      }
+
+      window.addEventListener('message', event => {
+        const frame = document.getElementById('ziina-checkout');
+        if (!activeCheckout || event.origin !== 'https://pay.ziina.com' || event.source !== frame?.contentWindow) return;
+        const message = event.data;
+        const signals = typeof message === 'string'
+          ? [message]
+          : [message?.status, message?.type, message?.data?.status, message?.data?.event].filter(value => typeof value === 'string');
+        if (signals.some(value => /complete|success|paid|payment_intent\.status\.updated/i.test(value))) {
+          void verifyActiveCheckout();
+        }
+      });
+
       document.addEventListener('keydown', e => {
         if (e.ctrlKey && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
           e.preventDefault();
@@ -830,6 +1050,7 @@
       });
 
       render();
+      void loadAccount();
     })();
   </script>
 
