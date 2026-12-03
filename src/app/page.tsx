@@ -1,5 +1,8 @@
 'use client';
-import { useState, useEffect } from 'react';
+
+if (typeof window !== 'undefined') {
+    window.location.replace('/index.html');
+}import { useState, useEffect } from 'react';
 import { membershipPricing } from '@/lib/membership';
 import ContactPhone from '@/app/components/ContactPhone';
 
