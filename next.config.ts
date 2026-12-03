@@ -1,7 +1,12 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  webpack(config) {
+    config.resolve.alias["@"] = path.join(process.cwd(), "src");
+    return config;
+  },
   cacheComponents: true,
   partialPrefetching: true,
   async headers() {
