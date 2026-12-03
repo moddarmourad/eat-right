@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en" class="dark"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sportlab — Workouts, Nutrition, Gyms, Progress &amp; Admin</title>
+  <title>Sportlab — Train, Fuel, Track</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E%3Crect width=&#39;32&#39; height=&#39;32&#39; rx=&#39;8&#39; fill=&#39;%2322d3ee&#39;/%3E%3Cpath d=&#39;M5 17h4.5l2.8-6.5 4.2 11 3.2-6.5H27&#39; fill=&#39;none&#39; stroke=&#39;%23020617&#39; stroke-width=&#39;2.6&#39; stroke-linecap=&#39;round&#39; stroke-linejoin=&#39;round&#39;/%3E%3C/svg%3E">
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script>
@@ -32,6 +32,41 @@
     .light body [class~="text-slate-300"],
     .light body [class~="text-slate-400"] { color: #475569 !important; }
     .light body [class~="hover:text-white"]:hover { color: #0f172a !important; }
+
+    .sportlab-intro-stage { perspective: 900px; }
+    .sportlab-intro-cube {
+      position: relative;
+      width: 132px;
+      height: 132px;
+      transform-style: preserve-3d;
+      animation: sportlab-cube-turn 18s linear infinite;
+    }
+    .sportlab-cube-face {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(103, 232, 249, .5);
+      background: linear-gradient(145deg, rgba(34, 211, 238, .28), rgba(15, 23, 42, .94));
+      box-shadow: inset 0 0 28px rgba(34, 211, 238, .16), 0 0 28px rgba(34, 211, 238, .14);
+      color: #a5f3fc;
+      font: 700 14px "Instrument Sans", sans-serif;
+      letter-spacing: .14em;
+      backface-visibility: hidden;
+    }
+    .sportlab-cube-front { transform: translateZ(66px); font-size: 46px; }
+    .sportlab-cube-back { transform: rotateY(180deg) translateZ(66px); }
+    .sportlab-cube-right { transform: rotateY(90deg) translateZ(66px); }
+    .sportlab-cube-left { transform: rotateY(-90deg) translateZ(66px); }
+    .sportlab-cube-top { transform: rotateX(90deg) translateZ(66px); }
+    .sportlab-cube-bottom { transform: rotateX(-90deg) translateZ(66px); }
+    @keyframes sportlab-cube-turn {
+      from { transform: rotateX(-18deg) rotateY(0deg); }
+      to { transform: rotateX(-18deg) rotateY(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sportlab-intro-cube { animation: none; }
+    }
   </style>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100 font-sans antialiased selection:bg-cyan-400 selection:text-slate-950">
@@ -49,17 +84,17 @@
           <div>
             <div class="flex items-center gap-2">
               <span class="font-display text-xl font-bold tracking-tight text-white">Sportlab</span>
-              <span class="rounded-full bg-cyan-400/10 border border-cyan-400/30 px-2 py-0.5 text-[11px] font-semibold text-cyan-300">All-in-One</span>
+              <span class="rounded-full bg-cyan-400/10 border border-cyan-400/30 px-2 py-0.5 text-[11px] font-semibold text-cyan-300">TRAIN SMART</span>
             </div>
-            <p class="text-xs text-slate-400 hidden sm:block">Build a session, fuel it, track it.</p>
+            <p class="text-xs text-slate-400 hidden sm:block">Train anywhere. Fuel your goals. Track progress.</p>
           </div>
         </div>
 
         <nav aria-label="Primary sections" class="flex flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1">
-          <button type="button" data-main-tab="nutrition" class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors">Nutrition</button>
           <button type="button" data-main-tab="workouts" class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors">Workouts</button>
-          <button type="button" data-main-tab="gyms" class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors">Gyms</button>
+          <button type="button" data-main-tab="nutrition" class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors">Food</button>
           <button type="button" data-main-tab="progress" class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors">Progress</button>
+          <button type="button" data-main-tab="profile" class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors">Profile</button>
         </nav>
 
         <div class="flex items-center gap-2">
@@ -78,59 +113,16 @@
       const STORAGE_KEY = 'sportlab_allinone_v2';
 
       const defaultState = {
-        activeTab: 'nutrition',
-        nutritionSubTab: 'log',
+        activeTab: 'workouts',
         dark: true,
-        goals: { kcal: 2200, p: 160, c: 240, f: 70 },
-        showGoals: false,
-        editingMealId: null,
-        feedback: 'Ready to log any food—branded, homemade, international, rare, or fictional. Pantry items auto-deduct when used.',
-        meals: [
-          {
-            id: 'm1', meal: 'Breakfast', name: 'Greek Yogurt & Berry Oat Bowl', time: '8:15 AM',
-            approximate: false, note: '', kcal: 410, p: 32, c: 48, f: 9,
-            micros: { fiber: 7, sodium: 130, potassium: 540, iron: 2.4, vitC: 34 },
-            deducted: ['oats', 'honey']
-          },
-          {
-            id: 'm2', meal: 'Lunch', name: "McDonald's Big Mac, Medium Fries & Coke", time: '12:45 PM',
-            approximate: true, note: 'Fountain Coke ice ratio estimated; standard nutrition for Big Mac & medium fries.',
-            kcal: 1090, p: 30, c: 127, f: 47,
-            micros: { fiber: 7, sodium: 1280, potassium: 890, iron: 5.2, vitC: 6 },
-            deducted: []
-          }
-        ],
-        pantry: [
-          { name: 'chicken breast', qty: '2 servings' },
-          { name: 'rice', qty: '4 cups' },
-          { name: 'spinach', qty: '1 bag' },
-          { name: 'garlic', qty: '6 cloves' },
-          { name: 'soy sauce', qty: '1 bottle' },
-          { name: 'eggs', qty: '6 count' }
-        ],
-        workoutForm: { sport: 'Strength & Hypertrophy', level: 'Intermediate', duration: '45 min', equipment: ['Dumbbells', 'Pull-up bar'] },
-        workouts: [
-          { id: 'w1', sport: 'Strength & Hypertrophy', level: 'Intermediate', duration: '45 min', blocks: ['Goblet Squat · 4x10', 'Dumbbell Bench Press · 4x10', 'Pull-ups · 3x8', 'Plank Hold · 3x45s'], date: 'Today' },
-          { id: 'w2', sport: 'Conditioning & HIIT', level: 'All levels', duration: '25 min', blocks: ['Kettlebell Swings · 5x15', 'Burpees · 5x10', 'Box Jumps · 5x12'], date: 'Yesterday' }
-        ],
-        gyms: [
-          { name: 'Ironworks Athletic Club', hours: '5:00 AM – 11:00 PM', tags: ['Free weights', 'Turf', 'Sauna'] },
-          { name: 'Bayfront Strength & Conditioning', hours: '24 Hours', tags: ['Power racks', 'Olympic platforms', 'Showers'] },
-          { name: 'Metro Boxing & Fitness', hours: '6:00 AM – 10:00 PM', tags: ['Heavy bags', 'Kettlebells', 'Conditioning'] }
-        ],
-        weights: [
-          { date: 'Nov 28', kg: 76.4 },
-          { date: 'Nov 30', kg: 76.1 },
-          { date: 'Dec 02', kg: 75.8 },
-          { date: 'Dec 03', kg: 75.6 }
-        ],
-        clients: [
-          { id: 'c1', name: 'Maya Lin', goal: 'Lean Muscle Gain', kcal: 2150, targetKcal: 2300, p: 158, targetP: 165, workoutsWk: 4, status: 'On Track', lastActive: '18m ago', notes: 'Hitting protein consistently; keep progressive overload on squats.' },
-          { id: 'c2', name: 'Marcus Vance', goal: 'Fat Loss Cut', kcal: 2480, targetKcal: 1950, p: 132, targetP: 170, workoutsWk: 2, status: 'Over Target', lastActive: '2h ago', notes: 'Weekend social meals pushed calories up; suggest high-volume pantry bowls.' },
-          { id: 'c3', name: 'Elena Rostova', goal: 'Half Marathon Prep', kcal: 2590, targetKcal: 2600, p: 140, targetP: 140, workoutsWk: 5, status: 'On Track', lastActive: '5m ago', notes: 'Carb loading on track ahead of Sunday long run.' },
-          { id: 'c4', name: 'Devon Brooks', goal: 'Body Recomp', kcal: 1420, targetKcal: 2200, p: 88, targetP: 160, workoutsWk: 1, status: 'Needs Check-in', lastActive: '2d ago', notes: 'Under-eating protein and missed Wednesday session—send check-in.' }
-        ],
-        selectedClientId: 'c1',
+        workoutForm: { sport: 'Weightlifting', level: 'Beginner', duration: '30 min', location: 'Home', equipment: [] },
+        workouts: [],
+        weights: [],
+        userProfile: null,
+        macroInputs: null,
+        generatedMeal: null,
+        clients: [],
+        selectedClientId: null,
         clientSearch: '',
         clientFilter: 'All',
         showAddClient: false
@@ -140,468 +132,142 @@
       let adminUnlocked = false;
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        state = raw ? Object.assign({}, defaultState, JSON.parse(raw)) : JSON.parse(JSON.stringify(defaultState));
-      } catch (e) {
+        state = Object.assign({}, defaultState, raw ? JSON.parse(raw) : {});
+      } catch (error) {
+        console.error('Sportlab could not read saved data.', error);
         state = JSON.parse(JSON.stringify(defaultState));
       }
+      state.workouts = Array.isArray(state.workouts) ? state.workouts.filter(workout => workout && workout.id !== 'w1' && workout.id !== 'w2' && workout.date !== 'Yesterday') : [];
+      state.workouts.forEach(workout => {
+        if (workout.date === 'Today') workout.date = 'Date not recorded';
+      });
+      state.weights = Array.isArray(state.weights) ? state.weights.filter(weight => weight && !['Nov 28', 'Nov 30', 'Dec 02', 'Dec 03'].includes(weight.date)) : [];
+      state.meals = [];
+      delete state.pantry;
+      delete state.gyms;
+      delete state.goals;
+      delete state.showGoals;
+      delete state.nutritionSubTab;
+      delete state.editingMealId;
+      state.clients = Array.isArray(state.clients) ? state.clients.filter(client => client && !['c1', 'c2', 'c3', 'c4'].includes(client.id)) : [];
+      state.workoutForm = Object.assign({}, defaultState.workoutForm, state.workoutForm || {});
+      state.workoutForm.equipment = Array.isArray(state.workoutForm.equipment) ? state.workoutForm.equipment : [];
+      state.userProfile = state.userProfile && typeof state.userProfile.name === 'string' ? state.userProfile : null;
+      state.macroInputs = state.macroInputs && typeof state.macroInputs === 'object' ? state.macroInputs : null;
+      if (state.macroInputs && !state.macroInputs.gender && state.macroInputs.sex) state.macroInputs.gender = state.macroInputs.sex;
+      if (state.macroInputs) delete state.macroInputs.sex;
+      delete state.macroResults;
+      state.generatedMeal = state.generatedMeal && Array.isArray(state.generatedMeal.ingredients) && Array.isArray(state.generatedMeal.steps)
+        ? state.generatedMeal
+        : null;
 
       function save() {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (error) {
+          console.error('Sportlab could not save your data.', error);
+          state.feedback = 'Could not save changes in this browser. Check storage permissions and try again.';
+        }
       }
 
       function esc(s) {
         return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       }
 
-      const foodDB = [
-        { match: /big mac|mcdonald/i, name: "McDonald's Big Mac, Medium Fries & Coke", approximate: true, note: 'Standard fast-food portion; fountain drink ice ratio estimated.', kcal: 1090, p: 30, c: 127, f: 47, micros: { fiber: 7, sodium: 1280, potassium: 890, iron: 5.2, vitC: 6 } },
-        { match: /lembas|elvish|fictional/i, name: 'Elvish Lembas Bread (1 wafer)', approximate: true, note: 'Fictional food estimated using dense honey-oat travel biscuit macros.', kcal: 480, p: 12, c: 74, f: 15, micros: { fiber: 6, sodium: 190, potassium: 280, iron: 3.8, vitC: 0 } },
-        { match: /matcha|mochi|latte/i, name: 'Matcha Mochi & Iced Oat Latte', approximate: true, note: 'Estimated 2 matcha mochi pieces with 12 oz oat milk latte.', kcal: 340, p: 7, c: 61, f: 7, micros: { fiber: 3, sodium: 145, potassium: 310, iron: 1.8, vitC: 4 } },
-        { match: /salmon|miso/i, name: 'Miso Salmon Bowl with Rice & Spinach', approximate: true, note: 'Estimated 150g glazed salmon over 1 cup steamed rice and spinach.', kcal: 620, p: 42, c: 58, f: 22, micros: { fiber: 4, sodium: 840, potassium: 760, iron: 3.1, vitC: 22 } }
-      ];
-
       const workoutDisciplines = [
-        'Strength & Hypertrophy', 'Powerlifting', 'Olympic Weightlifting', 'Bodybuilding',
-        'Conditioning & HIIT', 'CrossFit & Functional Fitness', 'Calisthenics',
-        'Mobility & Core', 'Yoga', 'Pilates', 'Running & Endurance', 'Cycling',
-        'Swimming', 'Rowing', 'Boxing', 'Martial Arts', 'Team Sports', 'Dance', 'Hiking'
+        'Weightlifting', 'HIIT', 'Muay Thai', 'BJJ', 'MMA', 'Wrestling', 'Boxing', 'CrossFit', 'Hyrox'
       ];
 
-      const workoutTemplates = {
-        'Strength & Hypertrophy': ['Squat variation · 4x8', 'Press variation · 4x8', 'Row variation · 3x10', 'Core hold · 3x45s'],
-        'Powerlifting': ['Competition squat · 5x3', 'Competition bench press · 5x3', 'Deadlift · 4x3', 'Bracing practice · 3x8'],
-        'Olympic Weightlifting': ['Dynamic warm-up · 8 min', 'Snatch technique · 6x2', 'Clean & jerk technique · 6x2', 'Front squat · 4x4'],
-        'Bodybuilding': ['Chest press · 4x10', 'Lat pulldown · 4x10', 'Lateral raise · 3x15', 'Arm superset · 3x12'],
-        'Conditioning & HIIT': ['Low-impact warm-up · 5 min', 'Intervals · 8x40s work / 20s rest', 'Bodyweight circuit · 3 rounds', 'Cool-down walk · 5 min'],
-        'CrossFit & Functional Fitness': ['Skill practice · 10 min', 'Strength movement · 5x5', 'Full-body conditioning · 12 min', 'Cool-down mobility · 5 min'],
-        'Calisthenics': ['Scapular activation · 3x10', 'Push-up variation · 4x8', 'Pull-up variation · 4x6', 'Hollow hold · 3x30s'],
-        'Mobility & Core': ['Hip mobility flow · 5 min', 'Thoracic rotations · 3x8/side', 'Dead bug · 3x10/side', 'Side plank · 3x30s/side'],
-        'Yoga': ['Breathwork · 3 min', 'Sun salutations · 5 rounds', 'Standing balance flow · 10 min', 'Restorative cool-down · 5 min'],
-        'Pilates': ['Breathing & imprint · 3 min', 'Hundred · 3 rounds', 'Single-leg stretch · 3x10/side', 'Spine stretch · 3x8'],
-        'Running & Endurance': ['Easy warm-up jog · 8 min', 'Steady intervals · 5x3 min', 'Easy recovery jog · 8 min', 'Walk and stretch · 5 min'],
-        'Cycling': ['Easy spin · 8 min', 'Tempo intervals · 5x3 min', 'Easy spin · 8 min', 'Cool-down · 5 min'],
-        'Swimming': ['Easy swim · 200 m', 'Technique drills · 4x50 m', 'Steady intervals · 6x100 m', 'Easy recovery · 100 m'],
-        'Rowing': ['Easy row · 5 min', 'Technique strokes · 4x2 min', 'Steady intervals · 5x3 min', 'Easy row · 5 min'],
-        'Boxing': ['Footwork warm-up · 5 min', 'Shadowboxing · 3x2 min', 'Bag or air combinations · 4x2 min', 'Cool-down · 5 min'],
-        'Martial Arts': ['Movement warm-up · 5 min', 'Technique practice · 4x3 min', 'Footwork drills · 3x2 min', 'Cool-down · 5 min'],
-        'Team Sports': ['Dynamic warm-up · 8 min', 'Acceleration drills · 6x20 m', 'Change-of-direction drills · 4x4', 'Cool-down jog · 5 min'],
-        'Dance': ['Groove warm-up · 5 min', 'Technique practice · 10 min', 'Choreography rounds · 4x3 min', 'Cool-down stretch · 5 min'],
-        'Hiking': ['Easy walking warm-up · 5 min', 'Incline walk · 20 min', 'Step-up practice · 3x10/side', 'Calf and hip stretches · 5 min']
+      const paidDisciplines = new Set(['Muay Thai', 'BJJ', 'MMA', 'Wrestling', 'Boxing', 'CrossFit', 'Hyrox']);
+      const equipmentOptions = ['Dumbbells', 'Kettlebell', 'Resistance bands', 'Barbell', 'Pull-up bar'];
+      const sportTemplates = {
+        'Weightlifting': (home, gear) => [
+          'Dynamic warm-up · 5 min',
+          home ? (gear.includes('Dumbbells') ? 'Dumbbell squat · 4x8' : 'Tempo bodyweight squat · 4x10') : 'Back squat · 4x6',
+          home ? (gear.includes('Dumbbells') ? 'Dumbbell press · 4x8' : 'Push-ups · 4x8') : 'Bench press · 4x6',
+          home ? (gear.includes('Resistance bands') ? 'Band row · 3x12' : 'Hip bridge · 3x12') : 'Romanian deadlift · 3x8'
+        ],
+        'HIIT': () => ['Easy warm-up · 5 min', 'Fast / easy intervals · 8x40s / 20s', 'Low-impact circuit · 3 rounds', 'Cool-down walk · 5 min'],
+        'Muay Thai': () => ['Joint and footwork warm-up · 5 min', 'Shadowboxing · 3x2 min', 'Knee and elbow technique · 4x2 min', 'Easy movement and breathing · 5 min'],
+        'BJJ': () => ['Mobility warm-up · 5 min', 'Hip escapes and bridges · 3x8/side', 'Technical stand-ups · 3x6/side', 'Controlled solo flow · 4x2 min'],
+        'MMA': () => ['Movement warm-up · 5 min', 'Shadow striking · 3x2 min', 'Level changes and sprawls · 3x6', 'Easy conditioning · 4x1 min'],
+        'Wrestling': () => ['Stance and motion · 5 min', 'Penetration steps · 3x6/side', 'Sprawl and recover · 3x6', 'Bridge and hip mobility · 3x8'],
+        'Boxing': () => ['Footwork warm-up · 5 min', 'Shadowboxing · 3x2 min', 'Jab-cross and defense rounds · 4x2 min', 'Cool-down · 5 min'],
+        'CrossFit': () => ['Dynamic warm-up · 6 min', 'Technique practice · 8 min', 'AMRAP: squat, push-up, hinge · 10 min', 'Cool-down mobility · 5 min'],
+        'Hyrox': (home, gear) => [
+          'Easy run or brisk march · 5 min',
+          home ? 'Fast feet + bodyweight squats · 4x45s' : 'Run intervals · 4x400 m',
+          home ? 'Reverse lunges + burpees · 3 rounds' : 'Carry + walking lunges · 3 rounds',
+          'Easy walk and stretch · 5 min'
+        ]
       };
+      state.workouts = state.workouts.filter(workout => workoutDisciplines.includes(workout.sport));
+      state.activeTab = 'workouts';
+      if (!workoutDisciplines.includes(state.workoutForm.sport) || paidDisciplines.has(state.workoutForm.sport)) state.workoutForm.sport = 'Weightlifting';
+      if (!['Home', 'Gym'].includes(state.workoutForm.location)) state.workoutForm.location = 'Home';
+      state.workoutForm.equipment = state.workoutForm.equipment.filter(item => equipmentOptions.includes(item));
+      state.feedback = '';
+      save();
 
-      function deductPantry(text) {
-        const lower = text.toLowerCase();
-        const deducted = [];
-        state.pantry = state.pantry.filter(item => {
-          if (lower.includes(item.name.toLowerCase())) {
-            deducted.push(item.name);
-            return false;
-          }
-          return true;
-        });
-        return deducted;
+      function todayISO() {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       }
 
-      function buildChefRecipes() {
-        const names = state.pantry.map(i => i.name.toLowerCase());
-        const has = kw => names.some(n => n.includes(kw));
-        const pick = pref => pref.filter(p => has(p));
-        const qIng = pick(['eggs', 'spinach', 'garlic', 'soy sauce', 'rice']);
-        const mIng = pick(['chicken breast', 'rice', 'spinach', 'garlic', 'soy sauce']);
-        const eIng = names.slice(0, 5);
-        return [
-          {
-            tier: 'Quick · 10 min',
-            title: has('eggs') ? 'Garlic Spinach Scramble' : '5-Minute Garlic Pantry Toss',
-            ingredients: (qIng.length ? qIng : names).slice(0, 3),
-            steps: [
-              'Warm a nonstick skillet over medium heat and saute minced garlic for 30 seconds.',
-              'Toss in spinach until wilted, then fold in beaten eggs (or rice) with a splash of soy sauce.',
-              'Serve hot straight from the pan.'
-            ],
-            kcal: 320, p: 22, c: 14, f: 19, micros: { fiber: 3, sodium: 510, potassium: 460, iron: 3.1, vitC: 16 }
-          },
-          {
-            tier: 'Medium · 25 min',
-            title: has('chicken') ? 'Garlic Soy Chicken & Spinach Rice Bowl' : 'Savory Pantry Fried Rice',
-            ingredients: (mIng.length ? mIng : names).slice(0, 4),
-            steps: [
-              'Simmer rice until tender and fluff with a fork.',
-              'Sear sliced chicken breast in a hot skillet with minced garlic until golden (6-7 min).',
-              'Deglaze with soy sauce, fold in spinach until bright green, and serve over rice.'
-            ],
-            kcal: 540, p: 44, c: 56, f: 13, micros: { fiber: 4, sodium: 790, potassium: 680, iron: 3.6, vitC: 20 }
-          },
-          {
-            tier: 'Elaborate · 40 min',
-            title: 'Crispy Garlic Glazed Chicken & Egg Donburi',
-            ingredients: eIng.length ? eIng : ['pantry staples'],
-            steps: [
-              'Steam rice and simmer a reduction of soy sauce, crushed garlic, and a splash of water.',
-              'Pan-roast chicken breast slowly for a crisp crust, then rest 5 minutes and slice.',
-              'Wilt spinach in the pan, soft-cook eggs for 6.5 min, and layer over rice with the glaze.'
-            ],
-            kcal: 680, p: 52, c: 60, f: 23, micros: { fiber: 5, sodium: 920, potassium: 810, iron: 4.5, vitC: 22 }
-          }
+      function formatDate(value) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return value || 'Date not recorded';
+        return new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+
+      function calculateWorkoutStreak() {
+        const dates = new Set(state.workouts.map(workout => workout.date).filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date)));
+        if (!dates.size) return 0;
+        const cursor = new Date();
+        if (!dates.has(todayISO())) cursor.setDate(cursor.getDate() - 1);
+        let streak = 0;
+        while (streak < 366) {
+          const date = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+          if (!dates.has(date)) break;
+          streak += 1;
+          cursor.setDate(cursor.getDate() - 1);
+        }
+        return streak;
+      }
+
+      function generateMeal(raw) {
+        const ingredients = Array.from(new Set(String(raw || '').split(/[,;\n]/).map(item => item.trim()).filter(Boolean))).slice(0, 20);
+        if (!ingredients.length) return null;
+        const proteinPattern = /\b(chicken|beef|turkey|fish|salmon|tuna|tofu|tempeh|egg|lentil|bean|chickpea|pork|shrimp|prawn)\b/i;
+        const grainPattern = /\b(rice|pasta|noodle|potato|bread|quinoa|couscous|oat|tortilla|barley|bulgur)\b/i;
+        const protein = ingredients.find(item => proteinPattern.test(item));
+        const grain = ingredients.find(item => grainPattern.test(item) && item !== protein);
+        const primary = protein || grain || ingredients[0];
+        const side = ingredients.find(item => item !== primary && item !== grain && item !== protein);
+        const title = `${primary.charAt(0).toUpperCase()}${primary.slice(1)}${side ? ` & ${side}` : ''} ${grain ? 'bowl' : 'skillet'}`;
+        const steps = [
+          `Prepare and season: ${ingredients.join(', ')}.`,
+          grain ? `Cook ${grain} following its package directions.` : 'Heat a pan or oven and prepare the ingredients that need cooking.',
+          protein ? `Cook ${protein} thoroughly, then combine with the remaining ingredients.` : 'Cook the ingredients that need heat, then combine and serve.'
         ];
+        return { title, ingredients, steps };
       }
 
-      function runNutritionCommand(raw) {
-        const text = (raw || '').trim();
-        if (!text) return;
-        if (/^pantry chef$/i.test(text) || /meal ideas|what can i cook/i.test(text)) {
-          state.nutritionSubTab = 'chef';
-          state.feedback = 'Pantry Chef Mode ready: 3 recipes (Quick, Medium, Elaborate) using only your Smart Pantry.';
-          save(); render(); return;
-        }
-        const addM = text.match(/^add to pantry[:\s]+(.+)$/i);
-        if (addM) {
-          const items = addM[1].split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-          items.forEach(name => {
-            if (!state.pantry.some(p => p.name.toLowerCase() === name)) state.pantry.push({ name, qty: '1 unit' });
-          });
-          state.feedback = 'Added to Smart Pantry: ' + items.join(', ') + '.';
-          save(); render(); return;
-        }
-        const remM = text.match(/^remove from pantry[:\s]+(.+)$/i);
-        if (remM) {
-          const targets = remM[1].split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-          state.pantry = state.pantry.filter(p => !targets.includes(p.name.toLowerCase()));
-          state.feedback = 'Removed from Smart Pantry: ' + targets.join(', ') + '.';
-          save(); render(); return;
-        }
-        const mealM = text.match(/^log\s+(breakfast|lunch|dinner|snack)[:\s]+(.+)$/i);
-        const mealType = mealM ? mealM[1].charAt(0).toUpperCase() + mealM[1].slice(1).toLowerCase() : 'Meal';
-        const foodName = mealM ? mealM[2].trim() : text.replace(/^log[:\s]+/i, '').trim();
-        const known = foodDB.find(k => k.match.test(foodName));
-        const deducted = deductPantry(foodName);
-        const timeStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-        const entry = known ? {
-          id: 'm-' + Date.now(), meal: mealType, name: known.name, time: timeStr,
-          approximate: known.approximate, note: known.note,
-          kcal: known.kcal, p: known.p, c: known.c, f: known.f, micros: Object.assign({}, known.micros),
-          deducted
-        } : {
-          id: 'm-' + Date.now(), meal: mealType, name: foodName, time: timeStr,
-          approximate: true, note: 'Best-fit estimate based on similar dishes. Click Edit anytime to override.',
-          kcal: 440, p: 24, c: 48, f: 16, micros: { fiber: 5, sodium: 540, potassium: 420, iron: 2.6, vitC: 12 },
-          deducted
-        };
-        state.meals.unshift(entry);
-        state.nutritionSubTab = 'log';
-        state.feedback = 'Logged ' + entry.name + ' (' + entry.kcal + ' kcal, Approximate)' + (deducted.length ? ' and deducted ' + deducted.join(', ') + ' from your pantry.' : '.');
-        save(); render();
-      }
-
-      function renderNutritionTab() {
-        const totals = state.meals.reduce((a, m) => {
-          a.kcal += +m.kcal || 0; a.p += +m.p || 0; a.c += +m.c || 0; a.f += +m.f || 0;
-          a.fiber += +(m.micros && m.micros.fiber) || 0;
-          a.sodium += +(m.micros && m.micros.sodium) || 0;
-          a.potassium += +(m.micros && m.micros.potassium) || 0;
-          a.iron += +(m.micros && m.micros.iron) || 0;
-          a.vitC += +(m.micros && m.micros.vitC) || 0;
-          return a;
-        }, { kcal: 0, p: 0, c: 0, f: 0, fiber: 0, sodium: 0, potassium: 0, iron: 0, vitC: 0 });
-        const pct = (v, g) => Math.min(100, Math.round((v / (g || 1)) * 100));
-
-        return `
-          <div class="space-y-5">
-            <!-- Quick Food & Pantry Command Bar -->
-            <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h1 class="font-display text-2xl font-bold text-white">Personal Nutrition &amp; Smart Pantry</h1>
-                  <p class="text-sm text-slate-400">Log any food by name. Unknown foods get an editable estimate; use Edit to enter nutrition values from a label.</p>
-                </div>
-                <button type="button" id="btn-toggle-goals" class="rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-200 hover:border-cyan-400">Edit Daily Goals</button>
-              </div>
-              <form id="cmd-form" class="flex flex-col sm:flex-row gap-2">
-                <input id="cmd-input" type="text" placeholder="e.g. Log lunch: McDonald's Big Mac, medium fries, Coke — or 'Add to pantry: avocado, eggs' — or 'Pantry Chef'" class="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-400">
-                <button type="submit" class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 shrink-0">Log / Run</button>
-              </form>
-              <div class="flex flex-wrap items-center gap-2 text-xs">
-                <span class="text-slate-400">Try:</span>
-                <button type="button" data-quick-cmd="Log snack: Elvish Lembas Bread (fictional)" class="rounded-full border border-slate-700 bg-slate-950 px-3 py-1 text-slate-300 hover:border-cyan-400">+ Elvish Lembas Bread (fictional)</button>
-                <button type="button" data-quick-cmd="Log dinner: Miso Salmon Bowl" class="rounded-full border border-slate-700 bg-slate-950 px-3 py-1 text-slate-300 hover:border-cyan-400">+ Miso Salmon Bowl</button>
-                <button type="button" data-quick-cmd="Add to pantry: avocado, sesame oil, ginger" class="rounded-full border border-slate-700 bg-slate-950 px-3 py-1 text-slate-300 hover:border-cyan-400">+ Add to pantry</button>
-                <button type="button" data-quick-cmd="Pantry Chef" class="rounded-full border border-cyan-400/40 bg-cyan-400/10 px-3 py-1 text-cyan-300 hover:border-cyan-400">Run Pantry Chef</button>
-              </div>
-              <div class="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-cyan-300">${esc(state.feedback)}</div>
-              ${state.showGoals ? `
-                <form id="goals-form" class="grid grid-cols-2 sm:grid-cols-5 gap-3 rounded-xl border border-cyan-400/40 bg-slate-950 p-4 items-end">
-                  <label class="text-xs text-slate-400">Calories<input name="kcal" type="number" value="${state.goals.kcal}" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm text-white tabular-nums"></label>
-                  <label class="text-xs text-rose-400">Protein (g)<input name="p" type="number" value="${state.goals.p}" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm text-white tabular-nums"></label>
-                  <label class="text-xs text-amber-400">Carbs (g)<input name="c" type="number" value="${state.goals.c}" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm text-white tabular-nums"></label>
-                  <label class="text-xs text-sky-400">Fat (g)<input name="f" type="number" value="${state.goals.f}" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm text-white tabular-nums"></label>
-                  <button type="submit" class="rounded-xl bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Save Goals</button>
-                </form>` : ''}
-            </section>
-
-            <!-- 5-Col Split -->
-            <div class="grid gap-5 lg:grid-cols-5 items-start">
-              <div class="lg:col-span-3 space-y-4">
-                <div class="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
-                  <button type="button" data-nut-tab="log" class="rounded-lg px-3.5 py-1.5 text-sm font-semibold ${state.nutritionSubTab==='log'?'bg-cyan-400 text-slate-950':'text-slate-400 hover:text-white'}">Today's Log (${state.meals.length})</button>
-                  <button type="button" data-nut-tab="pantry" class="rounded-lg px-3.5 py-1.5 text-sm font-semibold ${state.nutritionSubTab==='pantry'?'bg-cyan-400 text-slate-950':'text-slate-400 hover:text-white'}">Smart Pantry (${state.pantry.length})</button>
-                  <button type="button" data-nut-tab="chef" class="rounded-lg px-3.5 py-1.5 text-sm font-semibold ${state.nutritionSubTab==='chef'?'bg-cyan-400 text-slate-950':'text-slate-400 hover:text-white'}">Pantry Chef Mode</button>
-                </div>
-
-                ${state.nutritionSubTab === 'log' ? `
-                  <div class="space-y-3">
-                    ${state.meals.length === 0 ? '<div class="rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center text-sm text-slate-400">Nothing logged yet today. Type any food above to get started.</div>' : state.meals.map(m => `
-                      <article class="rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-2.5">
-                        <div class="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <div class="flex items-center gap-2 text-xs">
-                              <span class="font-semibold text-cyan-400">${esc(m.meal)} · ${esc(m.time)}</span>
-                              ${m.approximate ? '<span class="rounded-full border border-amber-400/50 bg-amber-400/10 px-2 py-0.5 text-amber-300">Approximate</span>' : ''}
-                            </div>
-                            <h3 class="font-semibold text-white mt-0.5">${esc(m.name)}</h3>
-                            ${m.note ? `<p class="text-xs text-slate-400">${esc(m.note)}</p>` : ''}
-                            ${m.deducted && m.deducted.length ? `<p class="text-xs text-cyan-300 mt-1">Deducted from pantry: ${esc(m.deducted.join(', '))}</p>` : ''}
-                          </div>
-                          <div class="flex gap-1.5">
-                            <button type="button" data-edit-meal="${m.id}" class="rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:border-cyan-400">Edit</button>
-                            <button type="button" data-del-meal="${m.id}" class="rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-rose-400 hover:border-rose-400">Remove</button>
-                          </div>
-                        </div>
-                        <div class="grid grid-cols-4 gap-2 text-xs tabular-nums">
-                          <div class="rounded-xl bg-slate-950 px-3 py-2"><span class="text-slate-400 block">Calories</span><span class="font-semibold text-white">${Math.round(m.kcal)} kcal</span></div>
-                          <div class="rounded-xl bg-slate-950 px-3 py-2"><span class="text-rose-400 block">Protein</span><span class="font-semibold text-white">${m.p}g</span></div>
-                          <div class="rounded-xl bg-slate-950 px-3 py-2"><span class="text-amber-400 block">Carbs</span><span class="font-semibold text-white">${m.c}g</span></div>
-                          <div class="rounded-xl bg-slate-950 px-3 py-2"><span class="text-sky-400 block">Fat</span><span class="font-semibold text-white">${m.f}g</span></div>
-                        </div>
-                        <p class="text-xs text-slate-400 font-mono tabular-nums">Micros: Fiber ${m.micros.fiber}g · Sodium ${m.micros.sodium}mg · Potassium ${m.micros.potassium}mg · Iron ${m.micros.iron}mg · Vit C ${m.micros.vitC}mg</p>
-                        ${state.editingMealId === m.id ? `
-                          <form data-edit-form="${m.id}" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-slate-800">
-                            <label class="text-xs text-slate-400">kcal<input name="kcal" type="number" value="${m.kcal}" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"></label>
-                            <label class="text-xs text-rose-400">Protein (g)<input name="p" type="number" value="${m.p}" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"></label>
-                            <label class="text-xs text-amber-400">Carbs (g)<input name="c" type="number" value="${m.c}" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"></label>
-                            <label class="text-xs text-sky-400">Fat (g)<input name="f" type="number" value="${m.f}" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"></label>
-                            <div class="col-span-2 sm:col-span-4 flex justify-end gap-2">
-                              <button type="button" data-cancel-edit="1" class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300">Cancel</button>
-                              <button type="submit" class="rounded-lg bg-cyan-400 px-3 py-1.5 text-xs font-semibold text-slate-950">Save Override</button>
-                            </div>
-                          </form>
-                        ` : ''}
-                      </article>
-                    `).join('')}
-                  </div>
-                ` : ''}
-
-                ${state.nutritionSubTab === 'pantry' ? `
-                  <div class="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4">
-                    <form id="pantry-add-form" class="flex gap-2">
-                      <input id="pantry-add-input" type="text" placeholder="Add ingredients (e.g. chicken breast, rice, spinach)" class="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white outline-none focus:border-cyan-400">
-                      <button type="submit" class="rounded-xl bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Add to Pantry</button>
-                    </form>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      ${state.pantry.map(item => `
-                        <div class="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm">
-                          <div><span class="font-medium capitalize text-white">${esc(item.name)}</span> <span class="text-xs text-slate-400">(${esc(item.qty)})</span></div>
-                          <button type="button" data-rem-pantry="${esc(item.name)}" class="text-xs text-rose-400 hover:underline">Remove</button>
-                        </div>
-                      `).join('')}
-                    </div>
-                  </div>
-                ` : ''}
-
-                ${state.nutritionSubTab === 'chef' ? `
-                  <div class="space-y-3">
-                    ${state.pantry.length === 0 ? '<div class="rounded-2xl border border-slate-800 bg-slate-900 p-6 text-sm text-slate-400">Your pantry is empty. Add ingredients in Smart Pantry first.</div>' : buildChefRecipes().map((r, idx) => `
-                      <article class="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-3">
-                        <div class="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <span class="text-xs font-semibold text-cyan-400">${esc(r.tier)}</span>
-                            <h3 class="text-lg font-bold text-white">${esc(r.title)}</h3>
-                            <p class="text-xs text-slate-400">Uses pantry: <span class="text-slate-200 capitalize">${esc(r.ingredients.join(', '))}</span></p>
-                          </div>
-                          <span class="text-xs font-mono text-slate-200 tabular-nums">${r.kcal} kcal · P ${r.p}g · C ${r.c}g · F ${r.f}g</span>
-                        </div>
-                        <ol class="list-decimal list-inside text-sm text-slate-300 space-y-1">
-                          ${r.steps.map(s => `<li>${esc(s)}</li>`).join('')}
-                        </ol>
-                        <div class="flex justify-end pt-2 border-t border-slate-800">
-                          <button type="button" data-cook-idx="${idx}" class="rounded-xl bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Cook &amp; Log Meal</button>
-                        </div>
-                      </article>
-                    `).join('')}
-                  </div>
-                ` : ''}
-              </div>
-
-              <!-- Daily Totals Sidebar -->
-              <aside class="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4">
-                <div class="flex items-baseline justify-between">
-                  <h2 class="text-lg font-bold text-white">Today's Totals</h2>
-                  <span class="text-xs font-semibold text-cyan-400 tabular-nums">${Math.max(0, state.goals.kcal - totals.kcal)} kcal left</span>
-                </div>
-                ${[
-                  ['Calories', totals.kcal, state.goals.kcal, 'bg-cyan-400', 'kcal'],
-                  ['Protein', totals.p, state.goals.p, 'bg-rose-400', 'g'],
-                  ['Carbs', totals.c, state.goals.c, 'bg-amber-400', 'g'],
-                  ['Fat', totals.f, state.goals.f, 'bg-sky-400', 'g']
-                ].map(([lbl, val, goal, cls, unit]) => `
-                  <div>
-                    <div class="mb-1 flex justify-between text-sm tabular-nums">
-                      <span class="font-medium text-slate-200">${lbl}</span>
-                      <span class="text-slate-400">${Math.round(val)} / ${Math.round(goal)} ${unit}</span>
-                    </div>
-                    <div class="h-2.5 overflow-hidden rounded-full bg-slate-800">
-                      <div class="h-full ${cls}" style="width:${pct(val, goal)}%"></div>
-                    </div>
-                  </div>
-                `).join('')}
-                <div class="pt-3 border-t border-slate-800 space-y-2">
-                  <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Micronutrients Today</h3>
-                  <div class="grid grid-cols-2 gap-2 text-xs tabular-nums">
-                    <div class="rounded-xl bg-slate-950 p-2.5"><span class="text-slate-400 block">Fiber</span><span class="font-mono text-white">${Math.round(totals.fiber)}g</span></div>
-                    <div class="rounded-xl bg-slate-950 p-2.5"><span class="text-slate-400 block">Sodium</span><span class="font-mono text-white">${Math.round(totals.sodium)}mg</span></div>
-                    <div class="rounded-xl bg-slate-950 p-2.5"><span class="text-slate-400 block">Potassium</span><span class="font-mono text-white">${Math.round(totals.potassium)}mg</span></div>
-                    <div class="rounded-xl bg-slate-950 p-2.5"><span class="text-slate-400 block">Iron · Vit C</span><span class="font-mono text-white">${totals.iron.toFixed(1)}mg · ${Math.round(totals.vitC)}mg</span></div>
-                  </div>
-                </div>
-              </aside>
-            </div>
-          </div>
-        `;
-      }
-
-      function renderWorkoutsTab() {
-        const gear = ['Dumbbells', 'Barbell', 'Kettlebell', 'Pull-up bar', 'Resistance bands'];
-        return `
-          <div class="grid gap-5 lg:grid-cols-5 items-start">
-            <section class="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4">
-              <div>
-                <h1 class="font-display text-2xl font-bold text-white">Build a Workout</h1>
-                <p class="text-sm text-slate-400">Select a discipline and equipment (none = bodyweight only).</p>
-              </div>
-              <form id="workout-form" class="space-y-3">
-                <label class="block text-xs text-slate-400">Sport or discipline
-                  <select name="sport" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
-                    ${workoutDisciplines.map(sp => `<option ${state.workoutForm.sport===sp?'selected':''}>${sp}</option>`).join('')}
-                  </select>
-                </label>
-                <div class="grid grid-cols-2 gap-2">
-                  <label class="text-xs text-slate-400">Level
-                    <select name="level" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
-                      ${['Beginner','Intermediate','Advanced'].map(l => `<option ${state.workoutForm.level===l?'selected':''}>${l}</option>`).join('')}
-                    </select>
-                  </label>
-                  <label class="text-xs text-slate-400">Duration
-                    <select name="duration" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
-                      ${['20 min','30 min','45 min','60 min'].map(d => `<option ${state.workoutForm.duration===d?'selected':''}>${d}</option>`).join('')}
-                    </select>
-                  </label>
-                </div>
-                <div>
-                  <span class="text-xs text-slate-400 block mb-1.5">Equipment</span>
-                  <p class="text-xs text-slate-500 mb-2">Equipment choices customize strength plans; other disciplines use sport-specific routines.</p>
-                  <div class="flex flex-wrap gap-1.5">
-                    ${gear.map(g => {
-                      const active = state.workoutForm.equipment.includes(g);
-                      return `<button type="button" data-gear="${g}" class="rounded-full border px-3 py-1 text-xs font-medium ${active?'border-cyan-400 bg-cyan-400/10 text-cyan-300':'border-slate-700 bg-slate-950 text-slate-400'}">${g}</button>`;
-                    }).join('')}
-                  </div>
-                </div>
-                <button type="submit" class="w-full rounded-xl bg-cyan-400 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Generate &amp; Save Workout</button>
-              </form>
-            </section>
-
-            <section class="lg:col-span-3 space-y-3">
-              <h2 class="text-lg font-bold text-white">Your Workouts (${state.workouts.length})</h2>
-              ${state.workouts.map(w => `
-                <article class="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-2">
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <span class="text-xs font-semibold text-cyan-400">${esc(w.date)} · ${esc(w.duration)}</span>
-                      <h3 class="font-bold text-white">${esc(w.sport)} · ${esc(w.level)}</h3>
-                    </div>
-                    <button type="button" data-del-workout="${w.id}" class="text-xs text-rose-400 hover:underline">Remove</button>
-                  </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                    ${w.blocks.map(b => `<div class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200">${esc(b)}</div>`).join('')}
-                  </div>
-                </article>
-              `).join('')}
-            </section>
-          </div>
-        `;
-      }
-
-      function renderGymsTab() {
-        return `
-          <div class="space-y-5">
-            <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5 flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h1 class="font-display text-2xl font-bold text-white">Gym Directory</h1>
-                <p class="text-sm text-slate-400">Browse training facilities and their available amenities.</p>
-              </div>
-            </section>
-
-            <div class="grid gap-4 md:grid-cols-3">
-              ${state.gyms.map(g => `
-                <article class="rounded-2xl border border-slate-800 bg-slate-900 p-5 flex flex-col justify-between gap-4">
-                  <div class="space-y-2">
-                    <div class="flex items-center justify-between text-xs">
-                      <span class="font-semibold text-cyan-400">${esc(g.hours)}</span>
-                    </div>
-                    <h2 class="text-lg font-bold text-white">${esc(g.name)}</h2>
-                    <div class="flex flex-wrap gap-1.5 pt-1">
-                      ${g.tags.map(t => `<span class="rounded-full bg-slate-950 border border-slate-800 px-2.5 py-0.5 text-xs text-slate-300">${esc(t)}</span>`).join('')}
-                    </div>
-                  </div>
-                </article>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      }
-
-      function renderProgressTab() {
-        const pts = state.weights.map((w, i) => {
-          const x = state.weights.length === 1 ? 150 : 20 + (i / (state.weights.length - 1)) * 260;
-          const min = Math.min(...state.weights.map(p => p.kg)) - 1;
-          const max = Math.max(...state.weights.map(p => p.kg)) + 1;
-          const y = 85 - ((w.kg - min) / (max - min || 1)) * 70;
-          return `${x.toFixed(1)},${y.toFixed(1)}`;
-        }).join(' ');
-        const delta = state.weights.length >= 2 ? (state.weights[state.weights.length - 1].kg - state.weights[0].kg).toFixed(1) : '0.0';
-
-        return `
-          <div class="space-y-5">
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
-              <div class="rounded-2xl border border-slate-800 bg-slate-900 p-4"><span class="text-xs text-slate-400 block">Workouts Logged</span><span class="font-display text-3xl font-bold text-white tabular-nums">${state.workouts.length}</span></div>
-              <div class="rounded-2xl border border-slate-800 bg-slate-900 p-4"><span class="text-xs text-slate-400 block">Streak</span><span class="font-display text-3xl font-bold text-cyan-400 tabular-nums">6 d</span></div>
-              <div class="rounded-2xl border border-slate-800 bg-slate-900 p-4 col-span-2 sm:col-span-1"><span class="text-xs text-slate-400 block">Weight Change</span><span class="font-display text-3xl font-bold text-amber-400 tabular-nums">${delta > 0 ? '+' + delta : delta} kg</span></div>
-            </div>
-
-            <div class="grid gap-5 lg:grid-cols-5">
-              <section class="lg:col-span-3 rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-3">
-                <h2 class="text-lg font-bold text-white">Weight Trend (kg)</h2>
-                <svg viewBox="0 0 300 100" class="w-full h-40 rounded-xl bg-slate-950 border border-slate-800 p-2">
-                  <polyline fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
-                </svg>
-              </section>
-              <section class="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-3">
-                <h2 class="text-lg font-bold text-white">Log Today's Weight</h2>
-                <form id="weight-form" class="flex gap-2">
-                  <input id="weight-input" type="number" step="0.1" placeholder="e.g. 75.4" class="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white tabular-nums outline-none focus:border-cyan-400">
-                  <button type="submit" class="rounded-xl bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Log</button>
-                </form>
-                <div class="space-y-1.5 pt-2">
-                  ${state.weights.slice().reverse().map(w => `
-                    <div class="flex justify-between rounded-xl bg-slate-950 px-3 py-2 text-xs tabular-nums">
-                      <span class="text-slate-400">${esc(w.date)}</span>
-                      <span class="font-semibold text-white">${w.kg} kg</span>
-                    </div>
-                  `).join('')}
-                </div>
-              </section>
-            </div>
-          </div>
-        `;
+      function calculateDailyMacros(input) {
+        const age = Number(input.age);
+        const height = Number(input.height);
+        const weight = Number(input.weight);
+        const activityFactors = { sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725, veryActive: 1.9 };
+        const activityFactor = Object.prototype.hasOwnProperty.call(activityFactors, input.activity) ? activityFactors[input.activity] : null;
+        if (!Number.isFinite(age) || age < 18 || age > 100 || !Number.isFinite(height) || height < 120 || height > 250 ||
+            !Number.isFinite(weight) || weight < 30 || weight > 350 || !activityFactor ||
+            !['female', 'male'].includes(input.gender) || !['lose', 'maintain', 'gain'].includes(input.goal)) return null;
+        const bmr = 10 * weight + 6.25 * height - 5 * age + (input.gender === 'male' ? 5 : -161);
+        const adjustment = input.goal === 'lose' ? 0.85 : input.goal === 'gain' ? 1.1 : 1;
+        const calories = Math.round(bmr * activityFactor * adjustment);
+        const protein = Math.round(weight * 1.8);
+        const fat = Math.round(weight * 0.8);
+        const carbs = Math.max(0, Math.round((calories - protein * 4 - fat * 9) / 4));
+        return { calories, protein, carbs, fat };
       }
 
       function renderAdminTab() {
@@ -709,170 +375,420 @@
         `;
       }
 
+      function renderNutritionTab() {
+        const inputs = state.macroInputs || {};
+        const macros = state.macroInputs ? calculateDailyMacros(state.macroInputs) : null;
+        const recipe = state.generatedMeal;
+        return `
+          <div class="space-y-5">
+            <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Meal generator</p>
+                <h1 class="font-display text-2xl font-bold text-white mt-1">Make a meal from your ingredients</h1>
+                <p class="text-sm text-slate-400 mt-1">Enter any ingredients you have, separated by commas. The generator accepts foods beyond a fixed recipe list.</p>
+              </div>
+              <form id="meal-form" class="space-y-3">
+                <label class="block text-sm font-medium text-slate-200" for="meal-ingredients">Your ingredients</label>
+                <textarea id="meal-ingredients" name="ingredients" rows="3" required maxlength="1000" placeholder="For example: chicken, rice, spinach, garlic, lemon" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-400">${esc(recipe ? recipe.ingredients.join(', ') : '')}</textarea>
+                <button type="submit" class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Generate my meal</button>
+              </form>
+              ${state.feedback ? `<p role="status" class="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-cyan-300">${esc(state.feedback)}</p>` : ''}
+              ${recipe ? `
+                <article class="rounded-xl border border-cyan-400/30 bg-slate-950 p-4 space-y-3">
+                  <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Your meal</p>
+                    <h2 class="text-lg font-bold text-white">${esc(recipe.title)}</h2>
+                  </div>
+                  <p class="text-sm text-slate-300"><span class="font-semibold text-slate-200">Ingredients:</span> ${recipe.ingredients.map(esc).join(', ')}</p>
+                  <ol class="list-decimal list-inside space-y-1 text-sm text-slate-300">${recipe.steps.map(step => `<li>${esc(step)}</li>`).join('')}</ol>
+                  <p class="text-xs text-slate-400">Nutrition depends on portions and brands. Use the calculator below for a daily target; ingredient names alone cannot provide accurate meal macros.</p>
+                </article>
+              ` : ''}
+            </section>
+
+            <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Daily target estimate</p>
+                <h2 class="font-display text-2xl font-bold text-white mt-1">Calculate calories &amp; macros</h2>
+                <p class="text-sm text-slate-400 mt-1">For adults 18+. Uses the Mifflin–St Jeor equation; results are estimates, not medical advice.</p>
+              </div>
+              <form id="macro-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end">
+                <label class="text-xs text-slate-400">Gender
+                  <select name="gender" required class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                    <option value="">Choose</option>
+                    <option value="female" ${inputs.gender === 'female' ? 'selected' : ''}>Female</option>
+                    <option value="male" ${inputs.gender === 'male' ? 'selected' : ''}>Male</option>
+                  </select>
+                </label>
+                <label class="text-xs text-slate-400">Age (years)
+                  <input name="age" type="number" min="18" max="100" required value="${esc(inputs.age || '')}" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                </label>
+                <label class="text-xs text-slate-400">Height (cm)
+                  <input name="height" type="number" min="120" max="250" required value="${esc(inputs.height || '')}" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                </label>
+                <label class="text-xs text-slate-400">Weight (kg)
+                  <input name="weight" type="number" min="30" max="350" step="0.1" required value="${esc(inputs.weight || '')}" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                </label>
+                <label class="text-xs text-slate-400">Activity
+                  <select name="activity" required class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                    <option value="">Choose</option>
+                    <option value="sedentary" ${inputs.activity === 'sedentary' ? 'selected' : ''}>Mostly sitting</option>
+                    <option value="light" ${inputs.activity === 'light' ? 'selected' : ''}>Light activity</option>
+                    <option value="moderate" ${inputs.activity === 'moderate' ? 'selected' : ''}>Moderate activity</option>
+                    <option value="active" ${inputs.activity === 'active' ? 'selected' : ''}>Very active</option>
+                    <option value="veryActive" ${inputs.activity === 'veryActive' ? 'selected' : ''}>Extremely active</option>
+                  </select>
+                </label>
+                <label class="text-xs text-slate-400">Goal
+                  <select name="goal" required class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                    <option value="">Choose</option>
+                    <option value="lose" ${inputs.goal === 'lose' ? 'selected' : ''}>Lose weight gradually</option>
+                    <option value="maintain" ${inputs.goal === 'maintain' ? 'selected' : ''}>Maintain</option>
+                    <option value="gain" ${inputs.goal === 'gain' ? 'selected' : ''}>Gain gradually</option>
+                  </select>
+                </label>
+                <button type="submit" class="sm:col-span-2 lg:col-span-3 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Calculate my targets</button>
+              </form>
+              ${macros ? `
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-live="polite">
+                  ${[['Calories', macros.calories, 'kcal', 'text-cyan-300'], ['Protein', macros.protein, 'g', 'text-rose-300'], ['Carbs', macros.carbs, 'g', 'text-amber-300'], ['Fat', macros.fat, 'g', 'text-sky-300']].map(([label, value, unit, color]) => `
+                    <div class="rounded-xl border border-slate-800 bg-slate-950 p-3">
+                      <span class="block text-xs text-slate-400">${label}</span>
+                      <span class="font-display text-xl font-bold ${color} tabular-nums">${value} ${unit}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </section>
+          </div>
+        `;
+      }
+
+      function renderWorkoutsTab() {
+        const selectedSport = state.workoutForm.sport;
+        const isPaid = paidDisciplines.has(selectedSport);
+        const workouts = state.workouts;
+        return `
+          <div class="space-y-5">
+            <section class="grid items-center gap-6 overflow-hidden rounded-3xl border border-cyan-400/20 bg-gradient-to-br from-slate-900 via-slate-950 to-cyan-950/40 p-6 sm:grid-cols-2 sm:p-8">
+              <div class="space-y-4">
+                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Sportlab · Train anywhere</p>
+                <h1 class="font-display text-3xl font-bold leading-tight text-white sm:text-4xl">Your next level starts with one session.</h1>
+                <p class="max-w-xl text-sm leading-6 text-slate-300">Build a plan around your discipline, your goals, and the space you have. No gym required.</p>
+                <div class="flex flex-wrap gap-2">
+                  <span class="rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs text-slate-300">9 disciplines</span>
+                  <span class="rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs text-slate-300">Home or gym</span>
+                </div>
+                <button type="button" data-scroll-to-builder class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Build my workout</button>
+              </div>
+              <div class="sportlab-intro-stage flex min-h-56 items-center justify-center" role="img" aria-label="Rotating three-dimensional Sportlab cube">
+                <div class="sportlab-intro-cube">
+                  <div class="sportlab-cube-face sportlab-cube-front">S</div>
+                  <div class="sportlab-cube-face sportlab-cube-back">TRAIN</div>
+                  <div class="sportlab-cube-face sportlab-cube-right">FOCUS</div>
+                  <div class="sportlab-cube-face sportlab-cube-left">MOVE</div>
+                  <div class="sportlab-cube-face sportlab-cube-top">SPORTLAB</div>
+                  <div class="sportlab-cube-face sportlab-cube-bottom">REPEAT</div>
+                </div>
+              </div>
+            </section>
+            <section id="workout-builder" class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Training plan builder</p>
+                <h1 class="font-display text-2xl font-bold text-white mt-1">Build a workout for wherever you are</h1>
+                <p class="text-sm text-slate-400 mt-1">Choose Home for bodyweight-friendly sessions or Gym for equipment-based options.</p>
+              </div>
+              <form id="workout-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="text-xs text-slate-400">Discipline
+                  <select name="sport" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+                    ${workoutDisciplines.map(sport => `<option value="${esc(sport)}" ${selectedSport === sport ? 'selected' : ''}>${esc(sport)}${paidDisciplines.has(sport) ? ' · AED 120 one-time' : ' · Free'}</option>`).join('')}
+                  </select>
+                </label>
+                <label class="text-xs text-slate-400">Training location
+                  <select name="location" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+                    <option value="Home" ${state.workoutForm.location === 'Home' ? 'selected' : ''}>Home / no gym</option>
+                    <option value="Gym" ${state.workoutForm.location === 'Gym' ? 'selected' : ''}>Gym</option>
+                  </select>
+                </label>
+                <label class="text-xs text-slate-400">Level
+                  <select name="level" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+                    ${['Beginner', 'Intermediate', 'Advanced'].map(level => `<option ${state.workoutForm.level === level ? 'selected' : ''}>${level}</option>`).join('')}
+                  </select>
+                </label>
+                <label class="text-xs text-slate-400">Duration
+                  <select name="duration" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+                    ${['20 min', '30 min', '45 min', '60 min'].map(duration => `<option ${state.workoutForm.duration === duration ? 'selected' : ''}>${duration}</option>`).join('')}
+                  </select>
+                </label>
+                <div class="sm:col-span-2">
+                  <span class="block text-xs text-slate-400 mb-2">Equipment available (optional)</span>
+                  <div class="flex flex-wrap gap-2">${equipmentOptions.map(item => {
+                    const active = state.workoutForm.equipment.includes(item);
+                    return `<button type="button" data-gear="${esc(item)}" aria-pressed="${active}" class="rounded-full border px-3 py-1.5 text-xs font-medium ${active ? 'border-cyan-400 bg-cyan-400/10 text-cyan-300' : 'border-slate-700 bg-slate-950 text-slate-400'}">${esc(item)}</button>`;
+                  }).join('')}</div>
+                </div>
+                ${isPaid ? `
+                  <div class="sm:col-span-2 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
+                    <p class="font-semibold text-amber-200">${esc(selectedSport)} · AED 120 one-time</p>
+                    <p class="mt-1 text-sm text-slate-300">This discipline unlocks forever after verified payment. Secure checkout is not connected yet, so no payment will be started.</p>
+                  </div>
+                ` : ''}
+                <button type="submit" ${isPaid ? 'disabled' : ''} class="sm:col-span-2 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50">${isPaid ? 'Secure checkout not available yet' : 'Generate & save workout'}</button>
+              </form>
+            </section>
+            <section class="space-y-3">
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="text-lg font-bold text-white">Saved workouts</h2>
+                <span class="text-xs text-slate-400">${workouts.length} logged</span>
+              </div>
+              ${workouts.length ? workouts.map(workout => `
+                <article class="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 space-y-3">
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <span class="text-xs font-semibold text-cyan-400">${esc(formatDate(workout.date))} · ${esc(workout.duration)} · ${esc(workout.location || 'Home')}</span>
+                      <h3 class="font-bold text-white mt-1">${esc(workout.sport)} · ${esc(workout.level)}</h3>
+                    </div>
+                    <button type="button" data-del-workout="${esc(workout.id)}" class="text-xs text-rose-400 hover:underline">Remove</button>
+                  </div>
+                  <ol class="grid grid-cols-1 sm:grid-cols-2 gap-2">${(Array.isArray(workout.blocks) ? workout.blocks : []).map(block => `<li class="rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-200">${esc(block)}</li>`).join('')}</ol>
+                </article>
+              `).join('') : '<div class="rounded-2xl border border-dashed border-slate-700 bg-slate-900 p-8 text-center"><p class="font-semibold text-white">No workouts logged yet</p><p class="mt-1 text-sm text-slate-400">Generate your first session above. Your history will show only workouts you save.</p></div>'}
+            </section>
+          </div>
+        `;
+      }
+
+      function renderProgressTab() {
+        const weights = state.weights.filter(weight => Number.isFinite(Number(weight.kg)) && /^\d{4}-\d{2}-\d{2}$/.test(weight.date));
+        const points = weights.map((weight, index) => {
+          const x = weights.length === 1 ? 150 : 20 + (index / (weights.length - 1)) * 260;
+          const values = weights.map(item => Number(item.kg));
+          const min = Math.min(...values) - 1;
+          const max = Math.max(...values) + 1;
+          const y = 85 - ((Number(weight.kg) - min) / (max - min || 1)) * 70;
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join(' ');
+        const delta = weights.length >= 2 ? Number(weights[weights.length - 1].kg) - Number(weights[0].kg) : null;
+        const streak = calculateWorkoutStreak();
+        return `
+          <div class="space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="rounded-2xl border border-slate-800 bg-slate-900 p-4"><span class="text-xs text-slate-400 block">Workouts logged</span><span class="font-display text-3xl font-bold text-white tabular-nums">${state.workouts.length}</span></div>
+              <div class="rounded-2xl border border-slate-800 bg-slate-900 p-4"><span class="text-xs text-slate-400 block">Current streak</span><span class="font-display text-3xl font-bold text-cyan-400 tabular-nums">${streak} ${streak === 1 ? 'day' : 'days'}</span></div>
+              <div class="rounded-2xl border border-slate-800 bg-slate-900 p-4"><span class="text-xs text-slate-400 block">Weight change</span><span class="font-display text-3xl font-bold text-amber-400 tabular-nums">${delta === null ? '—' : `${delta > 0 ? '+' : ''}${delta.toFixed(1)} kg`}</span></div>
+            </div>
+            <div class="grid gap-5 lg:grid-cols-5">
+              <section class="lg:col-span-3 rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-3">
+                <h2 class="text-lg font-bold text-white">Weight trend</h2>
+                ${weights.length ? `<svg viewBox="0 0 300 100" role="img" aria-label="Weight trend chart in kilograms" class="w-full h-40 rounded-xl bg-slate-950 border border-slate-800 p-2"><polyline fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${points}" /></svg>` : '<div class="rounded-xl border border-dashed border-slate-700 bg-slate-950 p-8 text-center text-sm text-slate-400">Log a weight below to start your trend. No sample data is shown.</div>'}
+              </section>
+              <section class="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-3">
+                <h2 class="text-lg font-bold text-white">Log your weight</h2>
+                <form id="weight-form" class="flex gap-2">
+                  <input id="weight-input" name="weight" type="number" min="20" max="500" step="0.1" required placeholder="kg" class="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white tabular-nums outline-none focus:border-cyan-400">
+                  <button type="submit" class="rounded-xl bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Log</button>
+                </form>
+                <div class="space-y-1.5 pt-2">${weights.slice().reverse().map(weight => `
+                  <div class="flex justify-between rounded-xl bg-slate-950 px-3 py-2 text-xs tabular-nums">
+                    <span class="text-slate-400">${esc(formatDate(weight.date))}</span>
+                    <span class="font-semibold text-white">${Number(weight.kg).toFixed(1)} kg</span>
+                  </div>
+                `).join('')}</div>
+              </section>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderProfileTab() {
+        const profile = state.userProfile;
+        return `
+          <section class="max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Profile settings</p>
+              <h1 class="font-display text-2xl font-bold text-white mt-1">${profile ? `Welcome, ${esc(profile.name)}` : 'Create your profile'}</h1>
+              <p class="text-sm text-slate-400 mt-1">Your workouts and progress are stored in this browser.</p>
+            </div>
+            <div role="note" class="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-100">
+              This is a local profile, not secure sign-in. Your data stays on this device and will not sync to another device until account storage is connected.
+            </div>
+            <form id="profile-form" class="space-y-3">
+              <label class="block text-xs text-slate-400">Name
+                <input name="name" required maxlength="60" value="${esc(profile ? profile.name : '')}" placeholder="Your name" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+              </label>
+              <button type="submit" class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">${profile ? 'Save profile' : 'Create local profile'}</button>
+              ${profile ? '<button type="button" data-remove-profile class="ml-2 rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-300 hover:border-rose-400 hover:text-rose-300">Remove profile</button>' : ''}
+            </form>
+          </section>
+        `;
+      }
+
       function render() {
-        if (state.activeTab === 'admin' && !adminUnlocked) state.activeTab = 'nutrition';
+        if (state.activeTab === 'admin' && !adminUnlocked) state.activeTab = 'workouts';
         document.documentElement.className = state.dark ? 'dark' : 'light';
         document.body.className = state.dark
           ? 'min-h-screen bg-slate-950 text-slate-100 font-sans antialiased selection:bg-cyan-400 selection:text-slate-950'
           : 'min-h-screen bg-slate-100 text-slate-900 font-sans antialiased';
-
-        document.querySelectorAll('[data-main-tab]').forEach(btn => {
-          const active = btn.getAttribute('data-main-tab') === state.activeTab;
-          btn.className = active
+        document.querySelectorAll('[data-main-tab]').forEach(button => {
+          const active = button.getAttribute('data-main-tab') === state.activeTab;
+          button.className = active
             ? 'px-3 py-1.5 rounded-lg text-sm font-semibold bg-cyan-400 text-slate-950 transition-colors'
             : 'px-3 py-1.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition-colors';
         });
-
         const main = document.getElementById('main-content');
         if (state.activeTab === 'nutrition') main.innerHTML = renderNutritionTab();
         else if (state.activeTab === 'workouts') main.innerHTML = renderWorkoutsTab();
-        else if (state.activeTab === 'gyms') main.innerHTML = renderGymsTab();
         else if (state.activeTab === 'progress') main.innerHTML = renderProgressTab();
+        else if (state.activeTab === 'profile') main.innerHTML = renderProfileTab();
         else if (state.activeTab === 'admin') main.innerHTML = renderAdminTab();
-
         bindEvents();
       }
 
       function bindEvents() {
-        document.querySelectorAll('[data-main-tab]').forEach(b => {
-          b.onclick = () => { state.activeTab = b.getAttribute('data-main-tab'); save(); render(); };
-        });
-        document.getElementById('btn-theme').onclick = () => { state.dark = !state.dark; save(); render(); };
-
-        // Nutrition events
-        const cmdForm = document.getElementById('cmd-form');
-        if (cmdForm) cmdForm.onsubmit = e => { e.preventDefault(); const inp = document.getElementById('cmd-input'); runNutritionCommand(inp.value); inp.value = ''; };
-        document.querySelectorAll('[data-quick-cmd]').forEach(b => b.onclick = () => runNutritionCommand(b.getAttribute('data-quick-cmd')));
-        document.querySelectorAll('[data-nut-tab]').forEach(b => b.onclick = () => { state.nutritionSubTab = b.getAttribute('data-nut-tab'); save(); render(); });
-        const btGoals = document.getElementById('btn-toggle-goals');
-        if (btGoals) btGoals.onclick = () => { state.showGoals = !state.showGoals; render(); };
-        const gForm = document.getElementById('goals-form');
-        if (gForm) gForm.onsubmit = e => {
-          e.preventDefault();
-          state.goals = { kcal: +gForm.kcal.value || 2200, p: +gForm.p.value || 160, c: +gForm.c.value || 240, f: +gForm.f.value || 70 };
-          state.showGoals = false;
-          state.feedback = 'Updated daily calorie and macro targets.';
-          save(); render();
-        };
-        document.querySelectorAll('[data-edit-meal]').forEach(b => b.onclick = () => { state.editingMealId = b.getAttribute('data-edit-meal'); render(); });
-        document.querySelectorAll('[data-cancel-edit]').forEach(b => b.onclick = () => { state.editingMealId = null; render(); });
-        document.querySelectorAll('[data-del-meal]').forEach(b => b.onclick = () => {
-          state.meals = state.meals.filter(m => m.id !== b.getAttribute('data-del-meal'));
-          state.feedback = 'Removed meal and recalculated daily totals.';
-          save(); render();
-        });
-        document.querySelectorAll('[data-edit-form]').forEach(f => f.onsubmit = e => {
-          e.preventDefault();
-          const m = state.meals.find(x => x.id === f.getAttribute('data-edit-form'));
-          if (m) {
-            m.kcal = +f.kcal.value || 0; m.p = +f.p.value || 0; m.c = +f.c.value || 0; m.f = +f.f.value || 0;
-            m.approximate = false; m.note = 'Manually overridden by you.';
-            state.editingMealId = null;
-            state.feedback = 'Saved manual nutrition override for ' + m.name + '.';
-            save(); render();
-          }
-        });
-        const pForm = document.getElementById('pantry-add-form');
-        if (pForm) pForm.onsubmit = e => { e.preventDefault(); const inp = document.getElementById('pantry-add-input'); if (inp.value.trim()) runNutritionCommand('Add to pantry: ' + inp.value.trim()); };
-        document.querySelectorAll('[data-rem-pantry]').forEach(b => b.onclick = () => runNutritionCommand('Remove from pantry: ' + b.getAttribute('data-rem-pantry')));
-        document.querySelectorAll('[data-cook-idx]').forEach(b => b.onclick = () => {
-          const r = buildChefRecipes()[+b.getAttribute('data-cook-idx')];
-          if (!r) return;
-          const deducted = [];
-          state.pantry = state.pantry.filter(item => {
-            if (r.ingredients.some(ing => item.name.toLowerCase().includes(ing.toLowerCase()))) { deducted.push(item.name); return false; }
-            return true;
-          });
-          state.meals.unshift({
-            id: 'm-' + Date.now(), meal: 'Pantry Chef', name: r.title,
-            time: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
-            approximate: true, note: 'Cooked from Pantry Chef Mode.',
-            kcal: r.kcal, p: r.p, c: r.c, f: r.f, micros: r.micros, deducted
-          });
-          state.nutritionSubTab = 'log';
-          state.feedback = 'Logged ' + r.title + ' and deducted ' + (deducted.length ? deducted.join(', ') : 'pantry items') + '.';
-          save(); render();
-        });
-
-        // Workouts events
-        document.querySelectorAll('[data-gear]').forEach(b => b.onclick = () => {
-          const g = b.getAttribute('data-gear');
-          const idx = state.workoutForm.equipment.indexOf(g);
-          if (idx >= 0) state.workoutForm.equipment.splice(idx, 1); else state.workoutForm.equipment.push(g);
-          render();
-        });
-        const wForm = document.getElementById('workout-form');
-        if (wForm) {
-          wForm.onchange = () => {
-            state.workoutForm.sport = wForm.sport.value;
-            state.workoutForm.level = wForm.level.value;
-            state.workoutForm.duration = wForm.duration.value;
+        document.querySelectorAll('[data-main-tab]').forEach(button => {
+          button.onclick = () => {
+            state.activeTab = button.getAttribute('data-main-tab');
             save();
+            render();
           };
-          wForm.onsubmit = e => {
-            e.preventDefault();
-            state.workoutForm.sport = wForm.sport.value;
-            state.workoutForm.level = wForm.level.value;
-            state.workoutForm.duration = wForm.duration.value;
-            const sport = state.workoutForm.sport;
-            const blocks = (workoutTemplates[sport] || workoutTemplates['Strength & Hypertrophy']).slice();
-            if (sport === 'Strength & Hypertrophy') {
-              const has = name => state.workoutForm.equipment.includes(name);
-              blocks[0] = has('Barbell') ? 'Barbell back squat · 4x8'
-                : has('Kettlebell') ? 'Kettlebell goblet squat · 4x10'
-                  : has('Dumbbells') ? 'Dumbbell goblet squat · 4x10' : 'Bodyweight squat · 4x12';
-              blocks[1] = has('Barbell') ? 'Barbell bench press · 4x8'
-                : has('Dumbbells') ? 'Dumbbell bench press · 4x10'
-                  : has('Resistance bands') ? 'Resistance-band chest press · 4x12' : 'Push-ups · 4xAMRAP';
-              blocks[2] = has('Pull-up bar') ? 'Pull-ups · 3x8'
-                : has('Dumbbells') ? 'Dumbbell row · 3x10/side'
-                  : has('Resistance bands') ? 'Resistance-band row · 3x12' : 'Prone Y-T-W raises · 3x10';
-            }
+        });
+        document.getElementById('btn-theme').onclick = () => {
+          state.dark = !state.dark;
+          save();
+          render();
+        };
+        document.querySelectorAll('[data-scroll-to-builder]').forEach(button => {
+          button.onclick = () => {
+            const builder = document.getElementById('workout-builder');
+            if (builder) builder.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+          };
+        });
+
+        const mealForm = document.getElementById('meal-form');
+        if (mealForm) mealForm.onsubmit = event => {
+          event.preventDefault();
+          const recipe = generateMeal(mealForm.elements.ingredients.value);
+          if (!recipe) {
+            state.feedback = 'Enter at least one ingredient to generate a meal.';
+          } else {
+            state.generatedMeal = recipe;
+            state.feedback = 'Meal idea generated. Adjust portions and seasonings to your taste.';
+          }
+          save();
+          render();
+        };
+
+        const macroForm = document.getElementById('macro-form');
+        if (macroForm) macroForm.onsubmit = event => {
+          event.preventDefault();
+          const inputs = Object.fromEntries(new FormData(macroForm).entries());
+          const macros = calculateDailyMacros(inputs);
+          state.macroInputs = inputs;
+          if (!macros) {
+            state.feedback = 'Check your entries: calculator supports adults 18+, height 120–250 cm, and weight 30–350 kg.';
+          } else {
+            state.feedback = '';
+          }
+          save();
+          render();
+        };
+
+        const workoutForm = document.getElementById('workout-form');
+        if (workoutForm) {
+          workoutForm.onchange = () => {
+            state.workoutForm.sport = workoutForm.elements.sport.value;
+            state.workoutForm.location = workoutForm.elements.location.value;
+            state.workoutForm.level = workoutForm.elements.level.value;
+            state.workoutForm.duration = workoutForm.elements.duration.value;
+            save();
+            render();
+          };
+          workoutForm.onsubmit = event => {
+            event.preventDefault();
+            const sport = workoutForm.elements.sport.value;
+            if (paidDisciplines.has(sport)) return;
+            const location = workoutForm.elements.location.value;
+            const gear = state.workoutForm.equipment;
+            const blocks = sportTemplates[sport](location === 'Home', gear);
             state.workouts.unshift({
-              id: 'w-' + Date.now(),
-              sport, level: state.workoutForm.level, duration: state.workoutForm.duration, date: 'Today',
+              id: `w-${Date.now()}`,
+              sport,
+              level: workoutForm.elements.level.value,
+              duration: workoutForm.elements.duration.value,
+              location,
+              date: todayISO(),
               blocks
             });
-            save(); render();
+            state.feedback = '';
+            save();
+            render();
           };
         }
-        document.querySelectorAll('[data-del-workout]').forEach(b => b.onclick = () => {
-          state.workouts = state.workouts.filter(w => w.id !== b.getAttribute('data-del-workout'));
-          save(); render();
+        document.querySelectorAll('[data-gear]').forEach(button => {
+          button.onclick = () => {
+            const item = button.getAttribute('data-gear');
+            const index = state.workoutForm.equipment.indexOf(item);
+            if (index >= 0) state.workoutForm.equipment.splice(index, 1);
+            else state.workoutForm.equipment.push(item);
+            save();
+            render();
+          };
+        });
+        document.querySelectorAll('[data-del-workout]').forEach(button => {
+          button.onclick = () => {
+            state.workouts = state.workouts.filter(workout => workout.id !== button.getAttribute('data-del-workout'));
+            save();
+            render();
+          };
         });
 
-        // Progress events
-        const wtForm = document.getElementById('weight-form');
-        if (wtForm) wtForm.onsubmit = e => {
-          e.preventDefault();
-          const val = parseFloat(document.getElementById('weight-input').value);
-          if (!isNaN(val)) {
-            state.weights.push({ date: 'Today', kg: val });
-            save(); render();
-          }
+        const weightForm = document.getElementById('weight-form');
+        if (weightForm) weightForm.onsubmit = event => {
+          event.preventDefault();
+          const value = Number(weightForm.elements.weight.value);
+          if (!Number.isFinite(value) || value < 20 || value > 500) return;
+          state.weights.push({ date: todayISO(), kg: value });
+          save();
+          render();
         };
 
-        // Admin events
-        const btnAddC = document.getElementById('btn-toggle-add-client');
-        if (btnAddC) btnAddC.onclick = () => { state.showAddClient = !state.showAddClient; render(); };
-        const addCForm = document.getElementById('add-client-form');
-        if (addCForm) addCForm.onsubmit = e => {
-          e.preventDefault();
-          const id = 'c-' + Date.now();
+        const profileForm = document.getElementById('profile-form');
+        if (profileForm) profileForm.onsubmit = event => {
+          event.preventDefault();
+          const name = profileForm.elements.name.value.trim();
+          if (!name) return;
+          state.userProfile = { name };
+          save();
+          render();
+        };
+        const removeProfile = document.querySelector('[data-remove-profile]');
+        if (removeProfile) removeProfile.onclick = () => {
+          state.userProfile = null;
+          save();
+          render();
+        };
+
+        const addClientButton = document.getElementById('btn-toggle-add-client');
+        if (addClientButton) addClientButton.onclick = () => { state.showAddClient = !state.showAddClient; render(); };
+        const addClientForm = document.getElementById('add-client-form');
+        if (addClientForm) addClientForm.onsubmit = event => {
+          event.preventDefault();
+          const id = `c-${Date.now()}`;
           state.clients.unshift({
-            id, name: addCForm.name.value.trim(), goal: addCForm.goal.value.trim(),
-            kcal: 0, targetKcal: +addCForm.targetKcal.value || 2200,
-            p: 0, targetP: +addCForm.targetP.value || 160,
+            id, name: addClientForm.elements.name.value.trim(), goal: addClientForm.elements.goal.value.trim(),
+            kcal: 0, targetKcal: Number(addClientForm.elements.targetKcal.value) || 2200,
+            p: 0, targetP: Number(addClientForm.elements.targetP.value) || 160,
             workoutsWk: 0, status: 'On Track', lastActive: 'Just added', notes: 'New client onboarded.'
           });
           state.selectedClientId = id;
           state.showAddClient = false;
-          save(); render();
+          save();
+          render();
         };
-        const cSearch = document.getElementById('client-search');
-        if (cSearch) cSearch.oninput = () => {
-          const cursor = cSearch.selectionStart;
-          state.clientSearch = cSearch.value;
+        const clientSearch = document.getElementById('client-search');
+        if (clientSearch) clientSearch.oninput = () => {
+          const cursor = clientSearch.selectionStart;
+          state.clientSearch = clientSearch.value;
           render();
           const nextSearch = document.getElementById('client-search');
           if (nextSearch) {
@@ -880,34 +796,34 @@
             nextSearch.setSelectionRange(cursor, cursor);
           }
         };
-        const cFilter = document.getElementById('client-filter');
-        if (cFilter) cFilter.onchange = () => { state.clientFilter = cFilter.value; render(); };
-        document.querySelectorAll('[data-select-client]').forEach(b => b.onclick = () => { state.selectedClientId = b.getAttribute('data-select-client'); render(); });
-        document.querySelectorAll('[data-del-client]').forEach(b => b.onclick = () => {
-          const id = b.getAttribute('data-del-client');
-          state.clients = state.clients.filter(c => c.id !== id);
+        const clientFilter = document.getElementById('client-filter');
+        if (clientFilter) clientFilter.onchange = () => { state.clientFilter = clientFilter.value; render(); };
+        document.querySelectorAll('[data-select-client]').forEach(button => button.onclick = () => { state.selectedClientId = button.getAttribute('data-select-client'); render(); });
+        document.querySelectorAll('[data-del-client]').forEach(button => button.onclick = () => {
+          state.clients = state.clients.filter(client => client.id !== button.getAttribute('data-del-client'));
           state.selectedClientId = state.clients[0] ? state.clients[0].id : null;
-          save(); render();
+          save();
+          render();
         });
-        const cEditForm = document.getElementById('client-edit-form');
-        if (cEditForm) cEditForm.onsubmit = e => {
-          e.preventDefault();
-          const c = state.clients.find(x => x.id === state.selectedClientId);
-          if (c) {
-            c.targetKcal = +cEditForm.targetKcal.value || c.targetKcal;
-            c.targetP = +cEditForm.targetP.value || c.targetP;
-            c.status = cEditForm.status.value;
-            c.notes = cEditForm.notes.value;
-            save(); render();
-          }
+        const clientEditForm = document.getElementById('client-edit-form');
+        if (clientEditForm) clientEditForm.onsubmit = event => {
+          event.preventDefault();
+          const client = state.clients.find(item => item.id === state.selectedClientId);
+          if (!client) return;
+          client.targetKcal = Number(clientEditForm.elements.targetKcal.value) || client.targetKcal;
+          client.targetP = Number(clientEditForm.elements.targetP.value) || client.targetP;
+          client.status = clientEditForm.elements.status.value;
+          client.notes = clientEditForm.elements.notes.value;
+          save();
+          render();
         };
       }
 
       document.addEventListener('keydown', e => {
         if (e.ctrlKey && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
           e.preventDefault();
-          adminUnlocked = true;
-          state.activeTab = state.activeTab === 'admin' ? 'nutrition' : 'admin';
+          state.feedback = 'Admin access is unavailable until secure server-side authentication is connected.';
+          state.activeTab = 'nutrition';
           save();
           render();
         }
