@@ -108,6 +108,7 @@
 
   </div>
 
+  <script src="/workout-generator.js"></script>
   <script>
     (function () {
       const STORAGE_KEY = 'sportlab_allinone_v2';
@@ -186,28 +187,7 @@
       ];
 
       const paidDisciplines = new Set(['Muay Thai', 'BJJ', 'MMA', 'Wrestling', 'Boxing', 'CrossFit', 'Hyrox']);
-      const equipmentOptions = ['Dumbbells', 'Kettlebell', 'Resistance bands', 'Barbell', 'Pull-up bar'];
-      const sportTemplates = {
-        'Weightlifting': (home, gear) => [
-          'Dynamic warm-up · 5 min',
-          home ? (gear.includes('Dumbbells') ? 'Dumbbell squat · 4x8' : 'Tempo bodyweight squat · 4x10') : 'Back squat · 4x6',
-          home ? (gear.includes('Dumbbells') ? 'Dumbbell press · 4x8' : 'Push-ups · 4x8') : 'Bench press · 4x6',
-          home ? (gear.includes('Resistance bands') ? 'Band row · 3x12' : 'Hip bridge · 3x12') : 'Romanian deadlift · 3x8'
-        ],
-        'HIIT': () => ['Easy warm-up · 5 min', 'Fast / easy intervals · 8x40s / 20s', 'Low-impact circuit · 3 rounds', 'Cool-down walk · 5 min'],
-        'Muay Thai': () => ['Joint and footwork warm-up · 5 min', 'Shadowboxing · 3x2 min', 'Knee and elbow technique · 4x2 min', 'Easy movement and breathing · 5 min'],
-        'BJJ': () => ['Mobility warm-up · 5 min', 'Hip escapes and bridges · 3x8/side', 'Technical stand-ups · 3x6/side', 'Controlled solo flow · 4x2 min'],
-        'MMA': () => ['Movement warm-up · 5 min', 'Shadow striking · 3x2 min', 'Level changes and sprawls · 3x6', 'Easy conditioning · 4x1 min'],
-        'Wrestling': () => ['Stance and motion · 5 min', 'Penetration steps · 3x6/side', 'Sprawl and recover · 3x6', 'Bridge and hip mobility · 3x8'],
-        'Boxing': () => ['Footwork warm-up · 5 min', 'Shadowboxing · 3x2 min', 'Jab-cross and defense rounds · 4x2 min', 'Cool-down · 5 min'],
-        'CrossFit': () => ['Dynamic warm-up · 6 min', 'Technique practice · 8 min', 'AMRAP: squat, push-up, hinge · 10 min', 'Cool-down mobility · 5 min'],
-        'Hyrox': (home, gear) => [
-          'Easy run or brisk march · 5 min',
-          home ? 'Fast feet + bodyweight squats · 4x45s' : 'Run intervals · 4x400 m',
-          home ? 'Reverse lunges + burpees · 3 rounds' : 'Carry + walking lunges · 3 rounds',
-          'Easy walk and stretch · 5 min'
-        ]
-      };
+      const equipmentOptions = window.SportlabWorkouts.EQUIPMENT;
       state.workouts = state.workouts.filter(workout => workoutDisciplines.includes(workout.sport));
       state.activeTab = 'workouts';
       if (!workoutDisciplines.includes(state.workoutForm.sport) || paidDisciplines.has(state.workoutForm.sport)) state.workoutForm.sport = 'Weightlifting';
@@ -471,6 +451,25 @@
         `;
       }
 
+      function renderWorkoutSections(workout) {
+        return `<div class="space-y-3">${workout.sections.map(section => `
+          <div class="rounded-xl border border-slate-800 bg-slate-950 p-3">
+            <div class="flex items-baseline justify-between gap-3">
+              <h4 class="text-sm font-semibold text-white">${esc(section.title)}</h4>
+              <span class="shrink-0 text-xs text-slate-400 tabular-nums">${esc(section.minutes)} min</span>
+            </div>
+            ${section.note ? `<p class="mt-1 text-xs text-slate-400">${esc(section.note)}</p>` : ''}
+            <ol class="mt-2 space-y-2">${(Array.isArray(section.items) ? section.items : []).map(item => `
+              <li class="rounded-lg border border-slate-800 bg-slate-900 px-3 py-2">
+                <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span class="text-sm font-medium text-slate-100">${esc(item.name)}</span>
+                  <span class="text-xs font-medium text-cyan-300">${esc(item.detail)}</span>
+                </div>
+                ${item.cue ? `<p class="mt-0.5 text-xs text-slate-400">${esc(item.cue)}</p>` : ''}
+              </li>`).join('')}</ol>
+          </div>`).join('')}</div>`;
+      }
+
       function renderWorkoutsTab() {
         const selectedSport = state.workoutForm.sport;
         const isPaid = paidDisciplines.has(selectedSport);
@@ -505,7 +504,7 @@
               <div>
                 <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Training plan builder</p>
                 <h1 class="font-display text-2xl font-bold text-white mt-1">Build a workout for wherever you are</h1>
-                <p class="text-sm text-slate-400 mt-1">Choose Home for bodyweight-friendly sessions or Gym for equipment-based options.</p>
+                <p class="text-sm text-slate-400 mt-1">Your level sets the sets, reps, rest and intensity. Your duration sets how much work fits in. Every session is freshly built.</p>
               </div>
               <form id="workout-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label class="text-xs text-slate-400">Discipline
@@ -570,12 +569,12 @@
                 <article class="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 space-y-3">
                   <div class="flex items-start justify-between gap-3">
                     <div>
-                      <span class="text-xs font-semibold text-cyan-400">${esc(formatDate(workout.date))} · ${esc(workout.duration)} · ${esc(workout.location || 'Home')}</span>
+                      <span class="text-xs font-semibold text-cyan-400">${esc(formatDate(workout.date))} · ${esc(workout.estimatedMinutes ? `≈ ${workout.estimatedMinutes} min` : workout.duration)} · ${esc(workout.location || 'Home')}</span>
                       <h3 class="font-bold text-white mt-1">${esc(workout.sport)} · ${esc(workout.level)}</h3>
                     </div>
                     <button type="button" data-del-workout="${esc(workout.id)}" class="text-xs text-rose-400 hover:underline">Remove</button>
                   </div>
-                  <ol class="grid grid-cols-1 sm:grid-cols-2 gap-2">${(Array.isArray(workout.blocks) ? workout.blocks : []).map(block => `<li class="rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-200">${esc(block)}</li>`).join('')}</ol>
+                  ${Array.isArray(workout.sections) ? renderWorkoutSections(workout) : `<ol class="grid grid-cols-1 sm:grid-cols-2 gap-2">${(Array.isArray(workout.blocks) ? workout.blocks : []).map(block => `<li class="rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-200">${esc(block)}</li>`).join('')}</ol>`}
                 </article>
               `).join('') : '<div class="rounded-2xl border border-dashed border-slate-700 bg-slate-900 p-8 text-center"><p class="font-semibold text-white">No workouts logged yet</p><p class="mt-1 text-sm text-slate-400">Generate your first session above. Your history will show only workouts you save.</p></div>'}
             </section>
@@ -754,17 +753,22 @@
               render();
               return;
             }
-            const location = workoutForm.elements.location.value;
-            const gear = state.workoutForm.equipment;
-            const blocks = sportTemplates[sport](location === 'Home', gear);
-            state.workouts.unshift({
-              id: `w-${Date.now()}`,
+            const plan = window.SportlabWorkouts.generate({
               sport,
               level: workoutForm.elements.level.value,
               duration: workoutForm.elements.duration.value,
-              location,
+              location: workoutForm.elements.location.value,
+              equipment: state.workoutForm.equipment
+            });
+            state.workouts.unshift({
+              id: `w-${Date.now()}`,
+              sport: plan.sport,
+              level: plan.level,
+              duration: plan.duration,
+              location: plan.location,
               date: todayISO(),
-              blocks
+              estimatedMinutes: plan.estimatedMinutes,
+              sections: plan.sections
             });
             state.feedback = '';
             save();
