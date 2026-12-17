@@ -10,6 +10,7 @@ import {
   type SupabaseSession,
   type SupabaseUser,
 } from "@/lib/server/supabase";
+import { recordAccount } from "@/lib/server/tracking";
 
 function noStoreHeaders() {
   return { "Cache-Control": "no-store" };
@@ -33,6 +34,7 @@ export async function GET(request: Request) {
     if (accessToken) {
       const user = await getSupabaseUser(accessToken);
       if (user) {
+        await recordAccount(user);
         return Response.json({ user: publicUser(user) }, { headers: noStoreHeaders() });
       }
     }
@@ -57,6 +59,7 @@ export async function GET(request: Request) {
     if (!authSession(session)) {
       throw new Error("Supabase returned an invalid refreshed session.");
     }
+    await recordAccount(session.user);
     return setSessionCookies(
       Response.json({ user: publicUser(session.user) }, { headers: noStoreHeaders() }),
       session,
@@ -124,6 +127,13 @@ export async function POST(request: Request) {
             : "Account request failed.";
       const status = response.status >= 400 && response.status < 500 ? response.status : 502;
       return Response.json({ error: message }, { status });
+    }
+
+    if (authSession(result)) {
+      await recordAccount(result.user);
+    } else if (body.mode === "signup") {
+      const pending = (result.user ?? result) as { id?: string; email?: string };
+      await recordAccount({ id: pending.id, email: pending.email });
     }
 
     if (!authSession(result)) {

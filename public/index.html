@@ -75,6 +75,83 @@
     @media (prefers-reduced-motion: reduce) {
       .sportlab-intro-cube { animation: none; }
     }
+
+    /* ---------- Premium dark + cyan layer ---------- */
+    :root { --sl-cyan: #22d3ee; --sl-sky: #0ea5e9; --sl-glass: rgba(15, 23, 42, .62); --sl-line: rgba(148, 163, 184, .14); }
+    .dark body {
+      background:
+        radial-gradient(1100px 600px at 12% -10%, rgba(34, 211, 238, .16), transparent 60%),
+        radial-gradient(900px 520px at 100% 0%, rgba(14, 165, 233, .12), transparent 55%),
+        radial-gradient(800px 600px at 50% 110%, rgba(99, 102, 241, .10), transparent 60%),
+        #020617 !important;
+      background-attachment: fixed !important;
+    }
+    .dark body::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .35;
+      background-image: linear-gradient(rgba(148, 163, 184, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(148, 163, 184, .05) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 70%);
+      -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 70%);
+    }
+    #app { position: relative; z-index: 1; }
+    .dark body header[class~="bg-slate-950/95"] {
+      background: rgba(2, 6, 23, .72) !important;
+      backdrop-filter: saturate(160%) blur(16px); -webkit-backdrop-filter: saturate(160%) blur(16px);
+      border-color: var(--sl-line) !important;
+    }
+    .dark body #main-content [class~="bg-slate-900"],
+    .dark body #diary-sheet [class~="bg-slate-900"],
+    .dark body nav[class~="bg-slate-900"] {
+      background: linear-gradient(180deg, rgba(30, 41, 59, .55), rgba(15, 23, 42, .62)) !important;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-color: var(--sl-line) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 10px 30px -12px rgba(2, 6, 23, .8);
+    }
+    .dark body #main-content [class~="bg-slate-950"] { background-color: rgba(2, 6, 23, .55) !important; border-color: var(--sl-line) !important; }
+    .dark body #main-content section[class~="rounded-2xl"],
+    .dark body #main-content section[class~="rounded-3xl"] { transition: border-color .25s ease, transform .25s ease, box-shadow .25s ease; }
+    .dark body #main-content section[class~="rounded-2xl"]:hover { border-color: rgba(34, 211, 238, .22) !important; }
+    .dark body .sl-hero {
+      background:
+        radial-gradient(600px 240px at 0% 0%, rgba(34, 211, 238, .16), transparent 70%),
+        radial-gradient(500px 240px at 100% 100%, rgba(14, 165, 233, .12), transparent 70%),
+        linear-gradient(180deg, rgba(30, 41, 59, .6), rgba(15, 23, 42, .7)) !important;
+      border-color: rgba(34, 211, 238, .2) !important;
+    }
+    .dark body [class~="bg-cyan-400"] {
+      background: linear-gradient(135deg, #67e8f9 0%, #22d3ee 45%, #0ea5e9 100%) !important;
+      box-shadow: 0 6px 22px -8px rgba(34, 211, 238, .75), inset 0 1px 0 rgba(255, 255, 255, .35);
+      transition: transform .15s ease, box-shadow .2s ease, filter .2s ease;
+    }
+    .dark body button[class~="bg-cyan-400"]:hover { filter: brightness(1.08); box-shadow: 0 10px 30px -8px rgba(34, 211, 238, .9), inset 0 1px 0 rgba(255, 255, 255, .4); }
+    .dark body button[class~="bg-cyan-400"]:active { transform: translateY(1px) scale(.99); }
+    .dark body input:focus, .dark body select:focus, .dark body textarea:focus { box-shadow: 0 0 0 3px rgba(34, 211, 238, .18); }
+    .dark body h1.font-display {
+      background: linear-gradient(90deg, #f8fafc 0%, #a5f3fc 60%, #67e8f9 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent !important;
+    }
+    .sl-ring { width: 100%; height: 100%; filter: drop-shadow(0 0 14px rgba(34, 211, 238, .25)); }
+    .sl-ring-arc { transition: stroke-dasharray .7s cubic-bezier(.2, .8, .2, 1); }
+    .sl-bar { transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+    .sl-enter > * { animation: sl-rise .45s cubic-bezier(.2, .8, .2, 1) both; }
+    .sl-enter > *:nth-child(2) { animation-delay: .05s; }
+    .sl-enter > *:nth-child(3) { animation-delay: .1s; }
+    .sl-enter > *:nth-child(4) { animation-delay: .15s; }
+    @keyframes sl-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    .sl-sheet-open, .sl-sheet-open body { overflow: hidden; }
+    .sl-sheet-backdrop { background: rgba(2, 6, 23, .7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: sl-fade .2s ease both; }
+    .sl-sheet { animation: sl-up .3s cubic-bezier(.2, .8, .2, 1) both; padding-bottom: env(safe-area-inset-bottom); }
+    @keyframes sl-fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes sl-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+    .light body [class~="text-cyan-300"], .light body [class~="text-cyan-400"] { color: #0e7490 !important; }
+    .light body [class~="text-rose-300"] { color: #be123c !important; }
+    .light body .sl-sheet-backdrop { background: rgba(15, 23, 42, .35); }
+    .light body [class~="bg-slate-800/60"]:hover, .light body [class~="hover:bg-slate-800/70"]:hover, .light body [class~="hover:bg-slate-800"]:hover { background-color: #f1f5f9 !important; }
+    .light body [class~="divide-slate-800"] > * + * { border-color: #e2e8f0 !important; }
+    @media (prefers-reduced-motion: reduce) {
+      .sl-enter > *, .sl-sheet, .sl-sheet-backdrop { animation: none !important; }
+      .sl-ring-arc, .sl-bar { transition: none; }
+    }
   </style>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100 font-sans antialiased selection:bg-cyan-400 selection:text-slate-950">
@@ -117,6 +194,7 @@
   </div>
 
   <script src="/workout-generator.js"></script>
+  <script src="/food-diary.js"></script>
   <script>
     (function () {
       const STORAGE_KEY = 'sportlab_allinone_v2';
@@ -218,6 +296,27 @@
       state.workoutForm.equipment = state.workoutForm.equipment.filter(item => equipmentOptions.includes(item));
       state.feedback = '';
       save();
+
+      function track(event) {
+        try {
+          fetch('/api/track', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ event, platform: inPlayApp ? 'play' : 'web' }),
+            keepalive: true
+          }).catch(() => {});
+        } catch (error) { /* usage counts are optional */ }
+      }
+
+      const diaryCtx = {
+        get state() { return state; },
+        save: () => save(),
+        render: () => render(),
+        esc: value => esc(value),
+        todayISO: () => todayISO(),
+        targets: () => (state.macroInputs ? calculateDailyMacros(state.macroInputs) : null),
+        track: event => track(event)
+      };
 
       function todayISO() {
         const now = new Date();
@@ -391,10 +490,11 @@
         const recipe = state.generatedMeal;
         return `
           <div class="space-y-5">
+            ${window.SportlabDiary.render(diaryCtx)}
             <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
               <div>
                 <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Meal generator</p>
-                <h1 class="font-display text-2xl font-bold text-white mt-1">Make a meal from your ingredients</h1>
+                <h2 class="font-display text-2xl font-bold text-white mt-1">Make a meal from your ingredients</h2>
                 <p class="text-sm text-slate-400 mt-1">Enter any ingredients you have, separated by commas. The generator accepts foods beyond a fixed recipe list.</p>
               </div>
               <form id="meal-form" class="space-y-3">
@@ -703,6 +803,14 @@
             : 'px-3 py-1.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition-colors';
         });
         const main = document.getElementById('main-content');
+        if (main.dataset.tab !== state.activeTab) {
+          main.dataset.tab = state.activeTab;
+          main.classList.remove('sl-enter');
+          void main.offsetWidth;
+          main.classList.add('sl-enter');
+          clearTimeout(main._slEnter);
+          main._slEnter = setTimeout(() => main.classList.remove('sl-enter'), 800);
+        }
         if (state.activeTab === 'nutrition') main.innerHTML = renderNutritionTab();
         else if (state.activeTab === 'workouts') main.innerHTML = renderWorkoutsTab();
         else if (state.activeTab === 'progress') main.innerHTML = renderProgressTab();
@@ -712,6 +820,7 @@
       }
 
       function bindEvents() {
+        if (state.activeTab === 'nutrition') window.SportlabDiary.bind(diaryCtx);
         document.querySelectorAll('[data-main-tab]').forEach(button => {
           button.onclick = () => {
             state.activeTab = button.getAttribute('data-main-tab');
@@ -739,6 +848,7 @@
             state.feedback = 'Enter at least one ingredient to generate a meal.';
           } else {
             state.generatedMeal = recipe;
+            track('meal_generated');
             state.feedback = 'Meal idea generated. Adjust portions and seasonings to your taste.';
           }
           save();
@@ -755,6 +865,7 @@
             state.feedback = 'Check your entries: calculator supports adults 18+, height 120–250 cm, and weight 30–350 kg.';
           } else {
             state.feedback = '';
+            track('macros_calculated');
           }
           save();
           render();
@@ -795,6 +906,7 @@
               estimatedMinutes: plan.estimatedMinutes,
               sections: plan.sections
             });
+            track('workout_generated');
             state.feedback = '';
             save();
             render();
@@ -847,6 +959,7 @@
           const value = Number(weightForm.elements.weight.value);
           if (!Number.isFinite(value) || value < 20 || value > 500) return;
           state.weights.push({ date: todayISO(), kg: value });
+          track('weight_logged');
           save();
           render();
         };
@@ -1078,6 +1191,12 @@
         }
       });
 
+      try {
+        if (!sessionStorage.getItem('sportlab_open_tracked')) {
+          sessionStorage.setItem('sportlab_open_tracked', '1');
+          track('app_open');
+        }
+      } catch (error) { /* storage blocked */ }
       render();
       void loadAccount();
     })();

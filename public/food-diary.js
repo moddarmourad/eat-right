@@ -1,0 +1,629 @@
+/* Sportlab food diary: a day log of meals with worldwide food search, barcode lookup and quick add.
+   Used by index.html through window.SportlabDiary.render(ctx) and window.SportlabDiary.bind(ctx), where ctx
+   gives { state, save, render, esc, targets, track, todayISO }. All data stays in this browser. */
+(function () {
+  const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
+  const MEAL_ICONS = { Breakfast: '☀', Lunch: '◉', Dinner: '☾', Snacks: '✦' };
+  const MAX_RECENT = 30;
+  const KEEP_DAYS = 400;
+
+  const num = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
+  const round1 = value => Math.round(num(value) * 10) / 10;
+  const fmtInt = value => Math.round(num(value)).toLocaleString();
+
+  function isoFromDate(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  function shiftDate(iso, days) {
+    const date = new Date(`${iso}T00:00:00`);
+    date.setDate(date.getDate() + days);
+    return isoFromDate(date);
+  }
+
+  function ensure(state, todayISO) {
+    if (!state.diary || typeof state.diary !== 'object' || Array.isArray(state.diary)) state.diary = {};
+    if (!Array.isArray(state.recentFoods)) state.recentFoods = [];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(state.diaryDate || ''))) state.diaryDate = todayISO();
+    const oldest = shiftDate(todayISO(), -KEEP_DAYS);
+    Object.keys(state.diary).forEach(date => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < oldest || !Array.isArray(state.diary[date])) delete state.diary[date];
+    });
+  }
+
+  function cleanFood(food) {
+    const per = food && food.per100g ? food.per100g : {};
+    return {
+      id: String(food.id || `food-${Date.now()}`),
+      name: String(food.name || 'Food').slice(0, 120),
+      brand: food.brand ? String(food.brand).slice(0, 80) : '',
+      source: food.source ? String(food.source) : '',
+      per100g: {
+        kcal: num(per.kcal), protein: num(per.protein), carbs: num(per.carbs), fat: num(per.fat),
+        fiber: per.fiber == null ? null : num(per.fiber), sugar: per.sugar == null ? null : num(per.sugar)
+      },
+      servings: Array.isArray(food.servings)
+        ? food.servings.filter(s => s && num(s.grams) > 0 && s.label).slice(0, 8).map(s => ({ label: String(s.label).slice(0, 40), grams: num(s.grams) }))
+        : []
+    };
+  }
+
+  function scaled(per100g, grams) {
+    const factor = num(grams) / 100;
+    return {
+      kcal: num(per100g.kcal) * factor,
+      protein: num(per100g.protein) * factor,
+      carbs: num(per100g.carbs) * factor,
+      fat: num(per100g.fat) * factor
+    };
+  }
+
+  function sumEntries(entries) {
+    return entries.reduce((total, entry) => {
+      const n = scaled(entry.per100g || {}, entry.grams);
+      total.kcal += n.kcal; total.protein += n.protein; total.carbs += n.carbs; total.fat += n.fat;
+      return total;
+    }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+  }
+
+  function dayLabel(iso, todayISO) {
+    const today = todayISO();
+    if (iso === today) return 'Today';
+    if (iso === shiftDate(today, -1)) return 'Yesterday';
+    if (iso === shiftDate(today, 1)) return 'Tomorrow';
+    return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+
+  function ring(eaten, goal) {
+    const r = 54;
+    const c = 2 * Math.PI * r;
+    const ratio = goal > 0 ? Math.min(eaten / goal, 1) : 0;
+    const over = goal > 0 && eaten > goal;
+    return `
+      <svg viewBox="0 0 132 132" class="sl-ring" aria-hidden="true">
+        <defs>
+          <linearGradient id="sl-ring-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${over ? '#fb7185' : '#67e8f9'}"/>
+            <stop offset="100%" stop-color="${over ? '#f43f5e' : '#0ea5e9'}"/>
+          </linearGradient>
+        </defs>
+        <circle cx="66" cy="66" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="12"/>
+        <circle cx="66" cy="66" r="${r}" fill="none" stroke="url(#sl-ring-grad)" stroke-width="12" stroke-linecap="round"
+          stroke-dasharray="${(c * ratio).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 66 66)" class="sl-ring-arc"/>
+      </svg>`;
+  }
+
+  function macroBar(esc, label, value, goal, colorClass) {
+    const pct = goal > 0 ? Math.min(100, (value / goal) * 100) : 0;
+    return `
+      <div>
+        <div class="flex items-baseline justify-between text-xs">
+          <span class="font-semibold text-slate-200">${esc(label)}</span>
+          <span class="text-slate-400 tabular-nums">${fmtInt(value)} / ${fmtInt(goal)} g</span>
+        </div>
+        <div class="mt-1.5 h-2 rounded-full bg-slate-800 overflow-hidden" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${Math.round(goal)}" aria-valuenow="${Math.round(value)}">
+          <div class="h-full rounded-full ${colorClass} sl-bar" style="width:${pct.toFixed(1)}%"></div>
+        </div>
+      </div>`;
+  }
+
+  function render(ctx) {
+    const { state, esc, todayISO } = ctx;
+    ensure(state, todayISO);
+    const targets = ctx.targets();
+    const goal = targets ? targets : { calories: 2000, protein: 150, carbs: 200, fat: 67 };
+    const entries = state.diary[state.diaryDate] || [];
+    const total = sumEntries(entries);
+    const remaining = goal.calories - total.kcal;
+    const isToday = state.diaryDate === todayISO();
+
+    const mealsHtml = MEALS.map(meal => {
+      const items = entries.filter(entry => entry.meal === meal);
+      const sub = sumEntries(items);
+      return `
+        <section class="sl-card rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden" aria-labelledby="meal-${meal}">
+          <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-800">
+            <h3 id="meal-${meal}" class="flex items-center gap-2 font-display text-lg font-bold text-white">
+              <span class="text-cyan-300" aria-hidden="true">${MEAL_ICONS[meal]}</span>${meal}
+            </h3>
+            <span class="text-sm font-semibold text-slate-300 tabular-nums">${fmtInt(sub.kcal)} kcal</span>
+          </div>
+          ${items.length ? `<ul class="divide-y divide-slate-800">${items.map(entry => {
+            const n = scaled(entry.per100g || {}, entry.grams);
+            return `
+              <li class="flex items-center gap-2 px-4 py-2.5">
+                <button type="button" data-diary-edit="${esc(entry.id)}" class="min-w-0 flex-1 text-left rounded-lg -mx-1 px-1 py-0.5 hover:bg-slate-800/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+                  <span class="block truncate text-sm font-medium text-slate-100">${esc(entry.name)}</span>
+                  <span class="block truncate text-xs text-slate-400">${entry.brand ? `${esc(entry.brand)} · ` : ''}${esc(entry.label || `${round1(entry.grams)} g`)} · P ${round1(n.protein)} · C ${round1(n.carbs)} · F ${round1(n.fat)}</span>
+                </button>
+                <span class="text-sm font-semibold text-slate-200 tabular-nums">${fmtInt(n.kcal)}</span>
+                <button type="button" data-diary-remove="${esc(entry.id)}" aria-label="Remove ${esc(entry.name)}" class="w-8 h-8 shrink-0 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-slate-800">✕</button>
+              </li>`;
+          }).join('')}</ul>` : ''}
+          <button type="button" data-diary-add="${meal}" class="w-full px-4 py-2.5 text-left text-sm font-semibold text-cyan-300 hover:bg-cyan-400/5">+ Add food</button>
+        </section>`;
+    }).join('');
+
+    return `
+      <section class="sl-card sl-hero rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-5" aria-labelledby="diary-title">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Food diary</p>
+            <h1 id="diary-title" class="font-display text-2xl sm:text-3xl font-bold text-white mt-1">${esc(dayLabel(state.diaryDate, todayISO))}</h1>
+          </div>
+          <div class="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950 p-1" role="group" aria-label="Choose day">
+            <button type="button" data-diary-day="-1" aria-label="Previous day" class="w-9 h-9 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white">‹</button>
+            <button type="button" data-diary-day="0" class="px-3 h-9 rounded-lg text-xs font-semibold ${isToday ? 'text-cyan-300' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}">Today</button>
+            <button type="button" data-diary-day="1" aria-label="Next day" class="w-9 h-9 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white">›</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-[auto,1fr] gap-6 items-center">
+          <div class="relative mx-auto w-40 h-40 text-slate-100">
+            ${ring(total.kcal, goal.calories)}
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span class="font-display text-3xl font-bold tabular-nums ${remaining < 0 ? 'text-rose-300' : 'text-white'}">${fmtInt(Math.abs(remaining))}</span>
+              <span class="text-xs text-slate-400">${remaining < 0 ? 'kcal over' : 'kcal left'}</span>
+            </div>
+          </div>
+          <div class="space-y-4">
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="rounded-xl bg-slate-950 border border-slate-800 px-2 py-2"><span class="block text-[11px] uppercase tracking-wider text-slate-400">Goal</span><span class="font-semibold text-white tabular-nums">${fmtInt(goal.calories)}</span></div>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 px-2 py-2"><span class="block text-[11px] uppercase tracking-wider text-slate-400">Food</span><span class="font-semibold text-white tabular-nums">${fmtInt(total.kcal)}</span></div>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 px-2 py-2"><span class="block text-[11px] uppercase tracking-wider text-slate-400">Left</span><span class="font-semibold tabular-nums ${remaining < 0 ? 'text-rose-300' : 'text-cyan-300'}">${remaining < 0 ? '−' : ''}${fmtInt(Math.abs(remaining))}</span></div>
+            </div>
+            ${macroBar(esc, 'Protein', total.protein, goal.protein, 'bg-rose-400')}
+            ${macroBar(esc, 'Carbs', total.carbs, goal.carbs, 'bg-amber-400')}
+            ${macroBar(esc, 'Fat', total.fat, goal.fat, 'bg-sky-400')}
+            ${targets ? '' : '<p class="text-xs text-slate-400">Using a 2,000 kcal default. <button type="button" data-scroll-to="macro-form" class="font-semibold text-cyan-300 underline-offset-2 hover:underline">Calculate your own targets</button>.</p>'}
+          </div>
+        </div>
+      </section>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">${mealsHtml}</div>`;
+  }
+
+  /* ---------- Add-food sheet (a separate overlay, so re-rendering the page never wipes it) ---------- */
+
+  let sheet = null;
+  let lastFocus = null;
+  let searchTimer = null;
+  let searchAbort = null;
+  let scanStream = null;
+  let scanTimer = null;
+  let searchedThisSheet = false;
+
+  function closeSheet() {
+    stopScan();
+    clearTimeout(searchTimer);
+    if (searchAbort) searchAbort.abort();
+    if (sheet) sheet.remove();
+    sheet = null;
+    document.documentElement.classList.remove('sl-sheet-open');
+    if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+  }
+
+  function stopScan() {
+    clearInterval(scanTimer);
+    scanTimer = null;
+    if (scanStream) scanStream.getTracks().forEach(track => track.stop());
+    scanStream = null;
+  }
+
+  function openSheet(ctx, meal, editEntry) {
+    closeSheet();
+    lastFocus = document.activeElement;
+    searchedThisSheet = false;
+    const { esc } = ctx;
+    sheet = document.createElement('div');
+    sheet.id = 'diary-sheet';
+    sheet.className = 'fixed inset-0 z-50 flex items-end sm:items-center justify-center sl-sheet-backdrop';
+    sheet.innerHTML = `
+      <div role="dialog" aria-modal="true" aria-labelledby="sheet-title" class="sl-sheet w-full sm:max-w-lg max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl border border-slate-800 bg-slate-900 text-slate-100 shadow-2xl">
+        <div class="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
+          <div class="min-w-0">
+            <h2 id="sheet-title" class="font-display text-xl font-bold text-white">${editEntry ? 'Edit food' : 'Add food'}</h2>
+            <label class="mt-1 inline-flex items-center gap-1.5 text-xs text-slate-400">to
+              <select id="sheet-meal" class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-semibold text-cyan-300">
+                ${MEALS.map(m => `<option value="${m}" ${m === meal ? 'selected' : ''}>${m}</option>`).join('')}
+              </select>
+            </label>
+          </div>
+          <button type="button" id="sheet-close" aria-label="Close" class="w-10 h-10 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white text-lg">✕</button>
+        </div>
+        <div id="sheet-tabs" class="flex gap-1 mx-5 rounded-xl border border-slate-800 bg-slate-950 p-1 text-sm" role="tablist">
+          <button type="button" role="tab" data-sheet-tab="search" class="flex-1 rounded-lg px-3 py-1.5 font-semibold">Search</button>
+          <button type="button" role="tab" data-sheet-tab="barcode" class="flex-1 rounded-lg px-3 py-1.5 font-semibold">Barcode</button>
+          <button type="button" role="tab" data-sheet-tab="quick" class="flex-1 rounded-lg px-3 py-1.5 font-semibold">Quick add</button>
+        </div>
+        <div id="sheet-body" class="flex-1 overflow-y-auto px-5 py-4"></div>
+      </div>`;
+    document.body.appendChild(sheet);
+    document.documentElement.classList.add('sl-sheet-open');
+
+    sheet.addEventListener('click', event => { if (event.target === sheet) closeSheet(); });
+    sheet.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); closeSheet(); return; }
+      if (event.key === 'Tab') {
+        const focusable = [...sheet.querySelectorAll('button, input, select, [tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled && el.offsetParent !== null);
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    });
+    sheet.querySelector('#sheet-close').onclick = closeSheet;
+    sheet.querySelectorAll('[data-sheet-tab]').forEach(button => {
+      button.onclick = () => showTab(ctx, button.getAttribute('data-sheet-tab'));
+    });
+
+    if (editEntry) {
+      sheet.querySelector('#sheet-tabs').hidden = true;
+      showDetail(ctx, cleanFood({ ...editEntry, id: editEntry.foodId || editEntry.id }), editEntry);
+    } else {
+      showTab(ctx, 'search');
+    }
+  }
+
+  function currentMeal() {
+    const select = sheet && sheet.querySelector('#sheet-meal');
+    return select && MEALS.includes(select.value) ? select.value : 'Snacks';
+  }
+
+  function setActiveTab(tab) {
+    sheet.querySelectorAll('[data-sheet-tab]').forEach(button => {
+      const active = button.getAttribute('data-sheet-tab') === tab;
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+      button.className = `flex-1 rounded-lg px-3 py-1.5 font-semibold transition-colors ${active ? 'bg-cyan-400 text-slate-950' : 'text-slate-400 hover:text-white'}`;
+    });
+  }
+
+  function showTab(ctx, tab) {
+    stopScan();
+    setActiveTab(tab);
+    if (tab === 'barcode') return showBarcode(ctx);
+    if (tab === 'quick') return showQuick(ctx);
+    return showSearch(ctx);
+  }
+
+  function foodRow(esc, food, index) {
+    const p = food.per100g;
+    const serving = food.servings[0];
+    const servingKcal = serving ? (p.kcal * serving.grams) / 100 : null;
+    return `
+      <li>
+        <button type="button" data-food-index="${index}" class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-slate-800/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-semibold text-slate-100">${esc(food.name)}</span>
+            <span class="block truncate text-xs text-slate-400">${food.brand ? `${esc(food.brand)} · ` : ''}${serving ? `${esc(serving.label)} = ${fmtInt(servingKcal)} kcal · ` : ''}100 g = ${fmtInt(p.kcal)} kcal</span>
+          </span>
+          <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wider ${food.source === 'USDA' || food.source === 'Sportlab' ? 'text-cyan-300' : 'text-slate-500'}">${food.source === 'Open Food Facts' ? 'OFF' : esc(food.source || '')}</span>
+        </button>
+      </li>`;
+  }
+
+  function showSearch(ctx) {
+    const { state, esc } = ctx;
+    const body = sheet.querySelector('#sheet-body');
+    body.innerHTML = `
+      <label for="food-search" class="sr-only">Search foods</label>
+      <div class="relative">
+        <input id="food-search" type="search" autocomplete="off" maxlength="80" placeholder="Search any food, brand or dish" class="w-full rounded-xl border border-slate-700 bg-slate-950 pl-10 pr-4 py-3 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-400">
+        <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </div>
+      <p id="food-status" role="status" class="mt-3 text-xs text-slate-400"></p>
+      <ul id="food-results" class="mt-1 -mx-2 space-y-0.5"></ul>`;
+    const input = body.querySelector('#food-search');
+    const status = body.querySelector('#food-status');
+    const list = body.querySelector('#food-results');
+    let shown = [];
+
+    const showList = foods => {
+      shown = foods;
+      list.innerHTML = foods.map((food, index) => foodRow(esc, food, index)).join('');
+      list.querySelectorAll('[data-food-index]').forEach(button => {
+        button.onclick = () => showDetail(ctx, shown[Number(button.getAttribute('data-food-index'))]);
+      });
+    };
+    const showRecent = () => {
+      const recent = state.recentFoods.map(cleanFood);
+      status.textContent = recent.length ? 'Recent foods' : 'Search millions of foods from around the world: raw foods, dishes and packaged brands.';
+      showList(recent);
+    };
+
+    input.oninput = () => {
+      clearTimeout(searchTimer);
+      const q = input.value.trim();
+      if (q.length < 2) { if (searchAbort) searchAbort.abort(); showRecent(); return; }
+      status.textContent = 'Searching…';
+      searchTimer = setTimeout(async () => {
+        if (searchAbort) searchAbort.abort();
+        searchAbort = new AbortController();
+        try {
+          const response = await fetch(`/api/food/search?q=${encodeURIComponent(q)}`, { signal: searchAbort.signal });
+          const data = await response.json().catch(() => ({}));
+          if (!sheet || input.value.trim() !== q) return;
+          if (!response.ok) throw new Error(data.error || 'Search failed.');
+          const foods = (data.foods || []).map(cleanFood);
+          status.textContent = foods.length ? `${foods.length} results for “${q}” · values per 100 g` : `No foods found for “${q}”. Try another spelling, or use Quick add.`;
+          showList(foods);
+          if (!searchedThisSheet) { searchedThisSheet = true; ctx.track('food_search'); }
+        } catch (error) {
+          if (error.name === 'AbortError' || !sheet) return;
+          status.textContent = navigator.onLine === false ? 'You are offline. Recent foods and Quick add still work.' : 'Search is unavailable right now. Try again in a moment.';
+          showList([]);
+        }
+      }, 350);
+    };
+    showRecent();
+    input.focus();
+  }
+
+  function showBarcode(ctx) {
+    const body = sheet.querySelector('#sheet-body');
+    const canScan = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+    body.innerHTML = `
+      <form id="barcode-form" class="space-y-3">
+        <label for="barcode-input" class="block text-sm font-medium text-slate-200">Barcode number</label>
+        <div class="flex gap-2">
+          <input id="barcode-input" inputmode="numeric" pattern="[0-9]{6,14}" maxlength="14" required placeholder="e.g. 6291003000000" class="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-400 tabular-nums">
+          <button type="submit" class="sl-btn rounded-xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Look up</button>
+        </div>
+      </form>
+      ${canScan ? `
+        <button type="button" id="barcode-scan" class="mt-3 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm font-semibold text-slate-200 hover:border-cyan-400">Scan with camera</button>
+        <video id="barcode-video" class="mt-3 w-full rounded-xl bg-black hidden" playsinline muted></video>` : '<p class="mt-3 text-xs text-slate-400">Camera scanning is not supported in this browser. Type the number under the barcode.</p>'}
+      <p id="barcode-status" role="status" class="mt-3 text-sm text-slate-400"></p>`;
+    const status = body.querySelector('#barcode-status');
+    const input = body.querySelector('#barcode-input');
+
+    const lookup = async code => {
+      status.textContent = 'Looking up…';
+      try {
+        const response = await fetch(`/api/food/barcode?code=${encodeURIComponent(code)}`);
+        const data = await response.json().catch(() => ({}));
+        if (!sheet) return;
+        if (!response.ok || !data.food) { status.textContent = data.error || 'No nutrition data found for this barcode. Use Quick add instead.'; return; }
+        stopScan();
+        showDetail(ctx, cleanFood(data.food));
+      } catch (error) {
+        if (sheet) status.textContent = 'Lookup is unavailable right now. Check your connection.';
+      }
+    };
+    body.querySelector('#barcode-form').onsubmit = event => {
+      event.preventDefault();
+      const code = input.value.replace(/\D/g, '');
+      if (code.length < 6) { status.textContent = 'Enter 6 to 14 digits.'; return; }
+      lookup(code);
+    };
+    const scanButton = body.querySelector('#barcode-scan');
+    if (scanButton) scanButton.onclick = async () => {
+      const video = body.querySelector('#barcode-video');
+      try {
+        const detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+        scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = scanStream;
+        video.classList.remove('hidden');
+        await video.play();
+        status.textContent = 'Point the camera at the barcode.';
+        scanTimer = setInterval(async () => {
+          try {
+            const codes = await detector.detect(video);
+            if (codes.length && codes[0].rawValue) {
+              const code = codes[0].rawValue.replace(/\D/g, '');
+              stopScan();
+              video.classList.add('hidden');
+              input.value = code;
+              lookup(code);
+            }
+          } catch (error) { /* keep scanning */ }
+        }, 400);
+      } catch (error) {
+        stopScan();
+        status.textContent = 'Camera unavailable. Allow camera access or type the number.';
+      }
+    };
+    input.focus();
+  }
+
+  function showQuick(ctx) {
+    const body = sheet.querySelector('#sheet-body');
+    const field = (name, label, attrs) => `
+      <label class="text-xs text-slate-400">${label}
+        <input name="${name}" type="number" inputmode="decimal" min="0" step="0.1" ${attrs || ''} class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white tabular-nums outline-none focus:border-cyan-400">
+      </label>`;
+    body.innerHTML = `
+      <form id="quick-form" class="grid grid-cols-2 gap-3">
+        <label class="col-span-2 text-xs text-slate-400">Name
+          <input name="name" type="text" maxlength="80" placeholder="e.g. Homemade shawarma" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-400">
+        </label>
+        ${field('kcal', 'Calories (kcal)', 'required max="5000"')}
+        ${field('protein', 'Protein (g)', 'max="500"')}
+        ${field('carbs', 'Carbs (g)', 'max="1000"')}
+        ${field('fat', 'Fat (g)', 'max="500"')}
+        <button type="submit" class="sl-btn col-span-2 rounded-xl bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Add to <span data-meal-name>${esc_(currentMeal())}</span></button>
+      </form>`;
+    const form = body.querySelector('#quick-form');
+    form.onsubmit = event => {
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(form).entries());
+      const kcal = num(values.kcal);
+      if (kcal <= 0) return;
+      addEntry(ctx, {
+        foodId: `quick-${Date.now()}`,
+        name: String(values.name || '').trim() || 'Quick add',
+        brand: '',
+        grams: 100,
+        label: 'Quick add',
+        per100g: { kcal, protein: num(values.protein), carbs: num(values.carbs), fat: num(values.fat) }
+      }, null, false);
+    };
+    syncMealLabel();
+    form.elements.name.focus();
+  }
+
+  function esc_(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function syncMealLabel() {
+    const select = sheet.querySelector('#sheet-meal');
+    const update = () => sheet.querySelectorAll('[data-meal-name]').forEach(el => { el.textContent = currentMeal(); });
+    select.onchange = update;
+    update();
+  }
+
+  function showDetail(ctx, food, editEntry) {
+    stopScan();
+    const { esc } = ctx;
+    const body = sheet.querySelector('#sheet-body');
+    const units = [{ label: 'grams', grams: 1 }].concat(food.servings);
+    let unitIndex = 0;
+    let quantity = 100;
+    if (editEntry) {
+      const match = units.findIndex((u, i) => i > 0 && editEntry.label && editEntry.label.endsWith(u.label));
+      if (match > 0) { unitIndex = match; quantity = round1(editEntry.grams / units[match].grams); }
+      else quantity = round1(editEntry.grams);
+    } else if (food.servings.length) {
+      unitIndex = 1; quantity = 1;
+    }
+    const p = food.per100g;
+    body.innerHTML = `
+      ${editEntry ? '' : '<button type="button" id="detail-back" class="mb-3 text-sm font-semibold text-cyan-300 hover:underline">‹ Back to results</button>'}
+      <h3 class="font-display text-xl font-bold text-white">${esc(food.name)}</h3>
+      <p class="text-xs text-slate-400 mt-0.5">${food.brand ? `${esc(food.brand)} · ` : ''}${esc(food.source || 'Custom')} · per 100 g: ${fmtInt(p.kcal)} kcal, P ${round1(p.protein)} g, C ${round1(p.carbs)} g, F ${round1(p.fat)} g</p>
+      <form id="detail-form" class="mt-4 space-y-4">
+        <div class="grid grid-cols-[7rem,1fr] gap-3">
+          <label class="text-xs text-slate-400">Amount
+            <input name="qty" type="number" inputmode="decimal" min="0.1" max="5000" step="any" required value="${quantity}" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white tabular-nums outline-none focus:border-cyan-400">
+          </label>
+          <label class="text-xs text-slate-400">Unit
+            <select name="unit" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+              ${units.map((u, i) => `<option value="${i}" ${i === unitIndex ? 'selected' : ''}>${i === 0 ? 'grams (g)' : `${esc(u.label)} (${round1(u.grams)} g)`}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+        <div id="detail-preview" class="rounded-2xl border border-cyan-400/25 bg-slate-950 p-4" aria-live="polite"></div>
+        <button type="submit" class="sl-btn w-full rounded-xl bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-300">${editEntry ? 'Save changes' : 'Add to <span data-meal-name></span>'}</button>
+      </form>`;
+    const form = body.querySelector('#detail-form');
+    const preview = body.querySelector('#detail-preview');
+    const grams = () => num(form.elements.qty.value) * units[Number(form.elements.unit.value)].grams;
+    const update = () => {
+      const g = grams();
+      const n = scaled(p, g);
+      preview.innerHTML = `
+        <div class="flex items-baseline justify-between">
+          <span class="font-display text-3xl font-bold text-white tabular-nums">${fmtInt(n.kcal)}<span class="ml-1 text-sm font-semibold text-slate-400">kcal</span></span>
+          <span class="text-xs text-slate-400 tabular-nums">${round1(g)} g</span>
+        </div>
+        <div class="mt-3 grid grid-cols-3 gap-2 text-center">
+          ${[['Protein', n.protein, 'bg-rose-400'], ['Carbs', n.carbs, 'bg-amber-400'], ['Fat', n.fat, 'bg-sky-400']].map(([label, value, dot]) => `
+            <div class="rounded-xl bg-slate-900 border border-slate-800 px-2 py-2">
+              <span class="flex items-center justify-center gap-1.5 text-[11px] uppercase tracking-wider text-slate-400"><span class="w-2 h-2 rounded-full ${dot}" aria-hidden="true"></span>${label}</span>
+              <span class="font-semibold text-white tabular-nums">${round1(value)} g</span>
+            </div>`).join('')}
+        </div>`;
+    };
+    form.elements.qty.oninput = update;
+    form.elements.unit.onchange = () => {
+      const index = Number(form.elements.unit.value);
+      form.elements.qty.value = index === 0 ? 100 : 1;
+      update();
+    };
+    form.onsubmit = event => {
+      event.preventDefault();
+      const g = grams();
+      if (!(g > 0) || g > 20000) return;
+      const index = Number(form.elements.unit.value);
+      const qty = round1(form.elements.qty.value);
+      addEntry(ctx, {
+        foodId: food.id,
+        name: food.name,
+        brand: food.brand,
+        grams: round1(g),
+        label: index === 0 ? `${round1(g)} g` : `${qty} × ${units[index].label}`,
+        per100g: { kcal: p.kcal, protein: p.protein, carbs: p.carbs, fat: p.fat },
+        servings: food.servings,
+        source: food.source
+      }, editEntry, true);
+    };
+    const back = body.querySelector('#detail-back');
+    if (back) back.onclick = () => showTab(ctx, 'search');
+    syncMealLabel();
+    update();
+    form.elements.qty.focus();
+    form.elements.qty.select();
+  }
+
+  function addEntry(ctx, data, editEntry, remember) {
+    const { state, todayISO } = ctx;
+    ensure(state, todayISO);
+    const date = state.diaryDate;
+    const meal = currentMeal();
+    const list = state.diary[date] || (state.diary[date] = []);
+    const entry = {
+      id: editEntry ? editEntry.id : `e-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      meal,
+      foodId: data.foodId,
+      name: data.name,
+      brand: data.brand || '',
+      source: data.source || '',
+      grams: data.grams,
+      label: data.label,
+      per100g: data.per100g,
+      servings: data.servings || []
+    };
+    const existing = editEntry ? list.findIndex(item => item.id === editEntry.id) : -1;
+    if (existing >= 0) list[existing] = entry; else list.push(entry);
+    if (remember) {
+      const food = cleanFood({ id: data.foodId, name: data.name, brand: data.brand, source: data.source, per100g: data.per100g, servings: data.servings });
+      state.recentFoods = [food].concat(state.recentFoods.filter(item => item && item.id !== food.id)).slice(0, MAX_RECENT);
+    }
+    if (!editEntry) ctx.track('food_logged');
+    ctx.save();
+    closeSheet();
+    ctx.render();
+  }
+
+  function bind(ctx) {
+    const { state, todayISO } = ctx;
+    document.querySelectorAll('[data-diary-day]').forEach(button => {
+      button.onclick = () => {
+        const step = Number(button.getAttribute('data-diary-day'));
+        state.diaryDate = step === 0 ? todayISO() : shiftDate(state.diaryDate, step);
+        ctx.save();
+        ctx.render();
+      };
+    });
+    document.querySelectorAll('[data-diary-add]').forEach(button => {
+      button.onclick = () => openSheet(ctx, button.getAttribute('data-diary-add'));
+    });
+    document.querySelectorAll('[data-diary-remove]').forEach(button => {
+      button.onclick = () => {
+        const id = button.getAttribute('data-diary-remove');
+        state.diary[state.diaryDate] = (state.diary[state.diaryDate] || []).filter(entry => entry.id !== id);
+        if (!state.diary[state.diaryDate].length) delete state.diary[state.diaryDate];
+        ctx.save();
+        ctx.render();
+      };
+    });
+    document.querySelectorAll('[data-diary-edit]').forEach(button => {
+      button.onclick = () => {
+        const entry = (state.diary[state.diaryDate] || []).find(item => item.id === button.getAttribute('data-diary-edit'));
+        if (entry) openSheet(ctx, entry.meal, entry);
+      };
+    });
+    document.querySelectorAll('[data-scroll-to]').forEach(button => {
+      button.onclick = () => {
+        const target = document.getElementById(button.getAttribute('data-scroll-to'));
+        if (!target) return;
+        target.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+        const first = target.querySelector('select, input');
+        if (first) first.focus({ preventScroll: true });
+      };
+    });
+  }
+
+  window.SportlabDiary = { render, bind, ensure, close: closeSheet };
+})();
