@@ -3,9 +3,11 @@ import type { Food } from "@/lib/server/foods";
 /**
  * Common whole foods with standard USDA (SR Legacy) values per 100 g, so everyday
  * searches always return a clean generic match first, even without a USDA key.
- * Each entry: [name, kcal, protein, carbs, fat, servings, search aliases (incl. Arabic)].
+ * Each entry: [name, kcal, protein, carbs, fat, servings, search aliases (incl. Arabic), "typical"?].
+ * Rows marked "typical" are home-style recipe averages for regional dishes (recipes vary), shown
+ * with the source "Sportlab"; all other rows are USDA reference values.
  */
-type Row = [string, number, number, number, number, [string, number][], string[]];
+type Row = [string, number, number, number, number, [string, number][], string[], "typical"?];
 
 const ROWS: Row[] = [
   ["Apple, raw", 52, 0.3, 13.8, 0.2, [["1 medium apple", 182]], ["apple", "apples", "تفاح", "تفاحة"]],
@@ -56,14 +58,103 @@ const ROWS: Row[] = [
   ["Walnuts", 654, 15.2, 13.7, 65.2, [["1 oz", 28]], ["walnuts", "walnut", "nuts", "جوز"]],
   ["Honey", 304, 0.3, 82.4, 0, [["1 tbsp", 21]], ["honey", "عسل"]],
   ["Sugar, white", 387, 0, 100, 0, [["1 tsp", 4.2]], ["sugar", "سكر"]],
+  // ---- More fruit & vegetables (USDA) ----
+  ["Mango, raw", 60, 0.8, 15, 0.4, [["1 cup pieces", 165]], ["mango", "مانجو", "منجا"]],
+  ["Pineapple, raw", 50, 0.5, 13.1, 0.1, [["1 cup chunks", 165]], ["pineapple", "أناناس", "اناناس"]],
+  ["Pear, raw", 57, 0.4, 15.2, 0.1, [["1 medium pear", 178]], ["pear", "كمثرى", "اجاص"]],
+  ["Peach, raw", 39, 0.9, 9.5, 0.3, [["1 medium peach", 150]], ["peach", "خوخ", "دراق"]],
+  ["Kiwi, raw", 61, 1.1, 14.7, 0.5, [["1 kiwi", 69]], ["kiwi", "كيوي"]],
+  ["Pomegranate seeds, raw", 83, 1.7, 18.7, 1.2, [["1/2 cup", 87]], ["pomegranate", "رمان"]],
+  ["Raspberries, raw", 52, 1.2, 11.9, 0.7, [["1 cup", 123]], ["raspberry", "raspberries", "توت"]],
+  ["Figs, fresh", 74, 0.8, 19.2, 0.3, [["1 medium fig", 50]], ["fig", "figs", "تين"]],
+  ["Raisins", 299, 3.1, 79.2, 0.5, [["small box", 43]], ["raisins", "زبيب"]],
+  ["Cantaloupe, raw", 34, 0.8, 8.2, 0.2, [["1 cup diced", 156]], ["melon", "cantaloupe", "شمام"]],
+  ["Lettuce, romaine, raw", 17, 1.2, 3.3, 0.3, [["1 cup shredded", 47]], ["lettuce", "salad", "خس"]],
+  ["Bell pepper, red, raw", 31, 1, 6, 0.3, [["1 medium pepper", 119]], ["pepper", "bell pepper", "capsicum", "فلفل", "فلفل رومي"]],
+  ["Mushrooms, white, raw", 22, 3.1, 3.3, 0.3, [["1 cup sliced", 70]], ["mushroom", "mushrooms", "فطر", "مشروم"]],
+  ["Zucchini, raw", 17, 1.2, 3.1, 0.3, [["1 medium", 196]], ["zucchini", "courgette", "كوسا"]],
+  ["Eggplant, cooked", 35, 0.8, 8.7, 0.2, [["1 cup cubes", 99]], ["eggplant", "aubergine", "باذنجان"]],
+  ["Cauliflower, raw", 25, 1.9, 5, 0.3, [["1 cup chopped", 107]], ["cauliflower", "قرنبيط", "زهرة"]],
+  ["Green beans, cooked", 35, 1.9, 7.9, 0.3, [["1 cup", 125]], ["green beans", "فاصوليا خضراء"]],
+  ["Cabbage, raw", 25, 1.3, 5.8, 0.1, [["1 cup chopped", 89]], ["cabbage", "ملفوف", "كرنب"]],
+  ["Okra, cooked", 22, 1.9, 4.5, 0.2, [["1 cup", 160]], ["okra", "bamia", "بامية"]],
+  ["Corn, sweet, cooked", 96, 3.4, 21, 1.5, [["1 ear", 103]], ["corn", "sweetcorn", "ذرة"]],
+  ["Green peas, cooked", 84, 5.4, 15.6, 0.2, [["1 cup", 160]], ["peas", "بازلاء", "بازيلا"]],
+  // ---- Protein (USDA) ----
+  ["Chicken drumstick, skinless, roasted", 172, 28.3, 0, 5.7, [["1 drumstick", 44]], ["chicken", "drumstick", "دجاج", "ساق دجاج"]],
+  ["Lamb leg, lean, roasted", 191, 28.3, 0, 7.7, [["3 oz", 85]], ["lamb", "mutton", "لحم غنم", "لحم ضأن", "لحم"]],
+  ["Tilapia, cooked", 128, 26.2, 0, 2.7, [["1 fillet", 87]], ["tilapia", "fish", "بلطي", "سمك"]],
+  ["Cod, cooked", 105, 22.8, 0, 0.9, [["1 fillet", 180]], ["cod", "fish", "سمك القد", "سمك"]],
+  ["Sardines, canned in oil, drained", 208, 24.6, 0, 11.5, [["1 can", 92]], ["sardines", "سردين"]],
+  ["Tofu, firm", 144, 17.3, 2.8, 8.7, [["1/2 cup", 126]], ["tofu", "توفو"]],
+  ["Cottage cheese, 2% fat", 81, 10.5, 4.8, 2.3, [["1/2 cup", 113]], ["cottage cheese", "جبن قريش", "cheese"]],
+  ["Mozzarella, part-skim", 254, 24.3, 2.8, 15.9, [["1 oz", 28]], ["mozzarella", "cheese", "موزاريلا", "جبن"]],
+  ["Parmesan cheese", 392, 35.8, 3.2, 25.8, [["1 tbsp grated", 5]], ["parmesan", "cheese", "بارميزان", "جبن"]],
+  ["Yogurt, plain, whole milk", 61, 3.5, 4.7, 3.3, [["1 cup", 245]], ["yogurt", "yoghurt", "زبادي", "روب", "لبن"]],
+  ["Greek yogurt, plain, 2%", 73, 10, 3.9, 1.9, [["1 container", 170]], ["greek yogurt", "yogurt", "زبادي يوناني"]],
+  ["Kidney beans, cooked", 127, 8.7, 22.8, 0.5, [["1 cup", 177]], ["kidney beans", "beans", "فاصوليا حمراء"]],
+  ["Black beans, cooked", 132, 8.9, 23.7, 0.5, [["1 cup", 172]], ["black beans", "beans", "فاصوليا سوداء"]],
+  ["Fava beans, cooked", 110, 7.6, 19.6, 0.4, [["1 cup", 170]], ["fava", "broad beans", "ful", "فول"]],
+  // ---- Grains & snacks (USDA) ----
+  ["Quinoa, cooked", 120, 4.4, 21.3, 1.9, [["1 cup", 185]], ["quinoa", "كينوا"]],
+  ["Couscous, cooked", 112, 3.8, 23.2, 0.2, [["1 cup", 157]], ["couscous", "كسكس"]],
+  ["Bulgur, cooked", 83, 3.1, 18.6, 0.2, [["1 cup", 182]], ["bulgur", "burghul", "برغل"]],
+  ["Corn flakes cereal", 357, 7.5, 84.1, 0.4, [["1 cup", 28]], ["cornflakes", "corn flakes", "cereal", "كورن فليكس"]],
+  ["Popcorn, air-popped", 387, 12.9, 77.8, 4.5, [["1 cup", 8]], ["popcorn", "فشار", "بوشار"]],
+  ["French fries, restaurant", 312, 3.4, 41.4, 14.7, [["medium serving", 117]], ["fries", "french fries", "chips", "بطاطس مقلية"]],
+  ["Potato chips, salted", 536, 7, 53, 35, [["1 oz", 28]], ["crisps", "potato chips", "chips", "شيبس"]],
+  ["Dark chocolate, 70-85% cocoa", 598, 7.8, 45.9, 42.6, [["1 oz", 28]], ["dark chocolate", "chocolate", "شوكولاتة"]],
+  ["Milk chocolate", 535, 7.6, 59.4, 29.7, [["1 bar (1.55 oz)", 44]], ["milk chocolate", "chocolate", "شوكولاتة"]],
+  ["Ice cream, vanilla", 207, 3.5, 23.6, 11, [["1/2 cup", 66]], ["ice cream", "ايس كريم", "آيس كريم", "بوظة"]],
+  ["Croissant, butter", 406, 8.2, 45.8, 21, [["1 medium croissant", 57]], ["croissant", "كرواسون"]],
+  ["Pizza, cheese, regular crust", 266, 11.4, 33.3, 9.7, [["1 slice", 107]], ["pizza", "بيتزا"]],
+  // ---- Nuts, seeds, sauces & drinks (USDA) ----
+  ["Cashews", 553, 18.2, 30.2, 43.9, [["1 oz", 28]], ["cashew", "cashews", "nuts", "كاجو"]],
+  ["Pistachios", 560, 20.2, 27.2, 45.3, [["1 oz (49 kernels)", 28]], ["pistachio", "pistachios", "nuts", "فستق", "فستق حلبي"]],
+  ["Peanuts, dry roasted", 585, 23.7, 21.5, 49.7, [["1 oz", 28]], ["peanuts", "nuts", "فول سوداني"]],
+  ["Tahini (sesame paste)", 595, 17, 21.2, 53.8, [["1 tbsp", 15]], ["tahini", "tahina", "طحينة", "طحينية"]],
+  ["Chia seeds", 486, 16.5, 42.1, 30.7, [["1 tbsp", 12]], ["chia", "chia seeds", "بذور الشيا"]],
+  ["Mayonnaise", 680, 1, 0.6, 74.9, [["1 tbsp", 13.8]], ["mayo", "mayonnaise", "مايونيز"]],
+  ["Ketchup", 101, 1, 27.4, 0.1, [["1 tbsp", 17]], ["ketchup", "كاتشب"]],
+  ["Orange juice", 45, 0.7, 10.4, 0.2, [["1 cup", 248]], ["orange juice", "juice", "عصير برتقال"]],
+  ["Cola soft drink", 42, 0, 10.6, 0, [["1 can (355 ml)", 368]], ["cola", "coke", "soda", "pepsi", "كولا", "بيبسي"]],
+  ["Coconut water", 19, 0.7, 3.7, 0.2, [["1 cup", 240]], ["coconut water", "ماء جوز الهند"]],
+  ["Coffee, black", 1, 0.1, 0, 0, [["1 cup", 237]], ["coffee", "americano", "قهوة"]],
+  // ---- Regional dishes & products (typical recipes) ----
+  ["Falafel", 333, 13.3, 31.8, 17.8, [["1 patty", 17]], ["falafel", "taameya", "فلافل", "طعمية"]],
+  ["Chicken shawarma (meat only)", 216, 24, 3, 12, [["1 portion", 150]], ["shawarma", "chicken shawarma", "شاورما", "شاورما دجاج"], "typical"],
+  ["Chicken shawarma wrap", 230, 12, 24, 9.5, [["1 wrap", 250]], ["shawarma", "shawarma wrap", "shawarma sandwich", "شاورما", "ساندويش شاورما"], "typical"],
+  ["Chicken kabsa / machboos (rice and chicken)", 175, 9, 20, 6.5, [["1 plate", 400]], ["kabsa", "machboos", "majboos", "كبسة", "مجبوس", "مكبوس"], "typical"],
+  ["Lamb mandi (rice and lamb)", 188, 10, 20, 7.5, [["1 plate", 400]], ["mandi", "lamb mandi", "مندي", "مندي لحم"], "typical"],
+  ["Chicken biryani", 180, 9, 22, 6.5, [["1 plate", 350]], ["biryani", "برياني"], "typical"],
+  ["Shish tawook (grilled chicken)", 165, 25, 2, 6.5, [["1 skewer", 120]], ["shish tawook", "tawook", "شيش طاووق", "طاووق"], "typical"],
+  ["Kofta kebab, grilled", 250, 18, 4, 18, [["1 skewer", 90]], ["kofta", "kebab", "kabab", "كفتة", "كباب"], "typical"],
+  ["Mutabbal / baba ghanoush", 130, 3, 7, 10, [["2 tbsp", 30]], ["mutabbal", "baba ganoush", "baba ghanoush", "متبل", "بابا غنوج"], "typical"],
+  ["Tabbouleh", 120, 2.6, 12.6, 7, [["1 cup", 160]], ["tabbouleh", "tabouli", "تبولة"], "typical"],
+  ["Fattoush salad", 92, 1.8, 9, 5.5, [["1 bowl", 200]], ["fattoush", "فتوش"], "typical"],
+  ["Labneh", 166, 6, 4, 14, [["2 tbsp", 30]], ["labneh", "labne", "لبنة"], "typical"],
+  ["Halloumi cheese", 321, 21, 2.2, 25, [["1 slice", 30]], ["halloumi", "حلوم", "جبنة حلوم"], "typical"],
+  ["Laban (drinking yogurt)", 58, 3.2, 4.6, 3, [["1 cup (240 ml)", 245]], ["laban", "ayran", "لبن", "لبن عيران"], "typical"],
+  ["Manakish za'atar", 331, 7, 42, 15, [["1 piece", 120]], ["manakish", "manakeesh", "zaatar", "مناقيش", "منقوشة زعتر"], "typical"],
+  ["Manakish cheese", 297, 12, 33, 13, [["1 piece", 140]], ["manakish", "cheese manakish", "مناقيش جبنة", "منقوشة جبنة"], "typical"],
+  ["Foul medames (with olive oil)", 132, 7, 16, 4.5, [["1 bowl", 250]], ["foul", "ful medames", "فول", "فول مدمس"], "typical"],
+  ["Shakshuka", 98, 6, 5, 6, [["1 serving", 250]], ["shakshuka", "شكشوكة"], "typical"],
+  ["Lentil soup (shorbat adas)", 70, 4, 10, 1.5, [["1 bowl", 300]], ["lentil soup", "adas", "شوربة عدس"], "typical"],
+  ["Harees", 111, 7, 13, 3.5, [["1 bowl", 300]], ["harees", "harissa", "هريس"], "typical"],
+  ["Luqaimat", 359, 4, 52, 15, [["5 pieces", 60]], ["luqaimat", "lugaimat", "لقيمات"], "typical"],
+  ["Kunafa", 379, 7, 45, 19, [["1 piece", 150]], ["kunafa", "knafeh", "كنافة"], "typical"],
+  ["Samosa, vegetable, fried", 266, 5, 30, 14, [["1 samosa", 50]], ["samosa", "sambousek", "سمبوسة", "سمبوسك"], "typical"],
+  ["Karak chai", 59, 1.8, 9, 1.8, [["1 cup", 200]], ["karak", "chai", "tea", "كرك", "شاي كرك"], "typical"],
+  ["Arabic coffee (gahwa)", 2, 0.1, 0.3, 0, [["1 finjan", 30]], ["arabic coffee", "gahwa", "قهوة عربية"], "typical"],
+  ["Whey protein powder", 400, 80, 10, 5, [["1 scoop", 30]], ["whey", "protein powder", "protein shake", "بروتين", "واي بروتين"], "typical"],
 ];
 
 export const FOOD_BASICS: Array<Food & { aliases: string[] }> = ROWS.map(
-  ([name, kcal, protein, carbs, fat, servings, aliases], i) => ({
+  ([name, kcal, protein, carbs, fat, servings, aliases, typical], i) => ({
     id: `basic:${i + 1}`,
     name,
     brand: "",
-    source: "USDA",
+    source: typical ? "Sportlab" : "USDA",
     per100g: { kcal, protein, carbs, fat, fiber: null, sugar: null },
     servings: servings.map(([label, grams]) => ({ label, grams })),
     aliases: aliases.map((a) => a.toLowerCase()),

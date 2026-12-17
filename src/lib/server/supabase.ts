@@ -82,7 +82,8 @@ export async function supabaseAdminRequest<T>(
     throw new Error("Supabase database request failed.");
   }
   if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export async function getSupabaseUser(

@@ -288,7 +288,7 @@
   function showTab(ctx, tab) {
     stopScan();
     setActiveTab(tab);
-    if (tab === 'barcode') return showBarcode(ctx);
+    if (tab === 'barcode') return showBarcode(ctx, false);
     if (tab === 'quick') return showQuick(ctx);
     return showSearch(ctx);
   }
@@ -304,7 +304,7 @@
             <span class="block truncate text-sm font-semibold text-slate-100">${esc(food.name)}</span>
             <span class="block truncate text-xs text-slate-400">${food.brand ? `${esc(food.brand)} · ` : ''}${serving ? `${esc(serving.label)} = ${fmtInt(servingKcal)} kcal · ` : ''}100 g = ${fmtInt(p.kcal)} kcal</span>
           </span>
-          <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wider ${food.source === 'USDA' || food.source === 'Sportlab' ? 'text-cyan-300' : 'text-slate-500'}">${food.source === 'Open Food Facts' ? 'OFF' : esc(food.source || '')}</span>
+          <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wider ${(SOURCE_TAG[food.source] || ['', 'text-slate-400'])[1]}">${esc((SOURCE_TAG[food.source] || [food.source || ''])[0])}</span>
         </button>
       </li>`;
   }
@@ -366,33 +366,112 @@
     input.focus();
   }
 
-  function showBarcode(ctx) {
+  const SOURCE_TAG = {
+    USDA: ['Verified', 'text-cyan-300'],
+    Sportlab: ['Recipe avg', 'text-cyan-300'],
+    'Open Food Facts': ['Label', 'text-slate-400'],
+    Community: ['Community', 'text-amber-300'],
+    Custom: ['Yours', 'text-amber-300']
+  };
+
+  let zxingLoading = null;
+  function loadZxing() {
+    if (window.ZXing) return Promise.resolve(window.ZXing);
+    if (!zxingLoading) {
+      zxingLoading = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = '/vendor/zxing-library.min.js';
+        script.async = true;
+        script.onload = () => (window.ZXing ? resolve(window.ZXing) : reject(new Error('Scanner failed to load.')));
+        script.onerror = () => { zxingLoading = null; reject(new Error('Scanner failed to load.')); };
+        document.head.appendChild(script);
+      });
+    }
+    return zxingLoading;
+  }
+
+  // Returns a function that reads one frame and resolves to a barcode string or null.
+  async function makeReader(video) {
+    if ('BarcodeDetector' in window) {
+      try {
+        const supported = await window.BarcodeDetector.getSupportedFormats();
+        const formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'].filter(f => supported.includes(f));
+        if (formats.includes('ean_13')) {
+          const detector = new window.BarcodeDetector({ formats });
+          return async () => {
+            const codes = await detector.detect(video);
+            return codes.length ? codes[0].rawValue : null;
+          };
+        }
+      } catch (error) { /* fall back to ZXing */ }
+    }
+    const Z = await loadZxing();
+    const hints = new Map();
+    hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E, Z.BarcodeFormat.CODE_128]);
+    hints.set(Z.DecodeHintType.TRY_HARDER, true);
+    const reader = new Z.MultiFormatReader();
+    reader.setHints(hints);
+    const canvas = document.createElement('canvas');
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    return async () => {
+      const w = video.videoWidth, h = video.videoHeight;
+      if (!w || !h) return null;
+      // Read the middle band of the picture, where the scan frame is.
+      const cropW = Math.round(w * 0.9), cropH = Math.round(h * 0.5);
+      canvas.width = Math.min(cropW, 1280);
+      canvas.height = Math.round(canvas.width * cropH / cropW);
+      g.drawImage(video, (w - cropW) / 2, (h - cropH) / 2, cropW, cropH, 0, 0, canvas.width, canvas.height);
+      try {
+        const bitmap = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)));
+        return reader.decode(bitmap).getText();
+      } catch (error) {
+        return null;
+      } finally {
+        reader.reset();
+      }
+    };
+  }
+
+  function showBarcode(ctx, startCamera) {
+    stopScan();
+    const { esc } = ctx;
     const body = sheet.querySelector('#sheet-body');
-    const canScan = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+    const canCamera = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     body.innerHTML = `
-      <form id="barcode-form" class="space-y-3">
-        <label for="barcode-input" class="block text-sm font-medium text-slate-200">Barcode number</label>
+      ${canCamera ? `
+        <div id="scan-view" class="hidden relative overflow-hidden rounded-2xl bg-black aspect-[4/3]">
+          <video id="barcode-video" class="absolute inset-0 w-full h-full object-cover" playsinline muted></video>
+          <div class="sl-scan-frame" aria-hidden="true"><span class="sl-scan-line"></span></div>
+          <div class="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 p-3">
+            <button type="button" id="scan-torch" hidden aria-pressed="false" class="rounded-full bg-black/60 px-4 py-2 text-sm font-semibold text-white backdrop-blur">🔦 Flashlight</button>
+            <button type="button" id="scan-stop" class="ml-auto rounded-full bg-black/60 px-4 py-2 text-sm font-semibold text-white backdrop-blur">Stop</button>
+          </div>
+        </div>
+        <button type="button" id="barcode-scan" class="w-full rounded-xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-300">📷 Scan with camera</button>
+        <p class="mt-3 mb-1 text-center text-xs text-slate-400">or type the number under the barcode</p>` : ''}
+      <form id="barcode-form" class="space-y-2">
+        <label for="barcode-input" class="${canCamera ? 'sr-only' : 'block text-sm font-medium text-slate-200'}">Barcode number</label>
         <div class="flex gap-2">
-          <input id="barcode-input" inputmode="numeric" pattern="[0-9]{6,14}" maxlength="14" required placeholder="e.g. 6291003000000" class="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-400 tabular-nums">
-          <button type="submit" class="sl-btn rounded-xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Look up</button>
+          <input id="barcode-input" inputmode="numeric" autocomplete="off" maxlength="14" required placeholder="e.g. 6291003000000" class="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-400 tabular-nums">
+          <button type="submit" class="rounded-xl border border-cyan-400/40 px-4 py-3 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10">Look up</button>
         </div>
       </form>
-      ${canScan ? `
-        <button type="button" id="barcode-scan" class="mt-3 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm font-semibold text-slate-200 hover:border-cyan-400">Scan with camera</button>
-        <video id="barcode-video" class="mt-3 w-full rounded-xl bg-black hidden" playsinline muted></video>` : '<p class="mt-3 text-xs text-slate-400">Camera scanning is not supported in this browser. Type the number under the barcode.</p>'}
-      <p id="barcode-status" role="status" class="mt-3 text-sm text-slate-400"></p>`;
+      <p id="barcode-status" role="status" class="mt-3 text-sm text-slate-400"></p>
+      <div id="barcode-missing"></div>`;
     const status = body.querySelector('#barcode-status');
     const input = body.querySelector('#barcode-input');
+    const missing = body.querySelector('#barcode-missing');
 
     const lookup = async code => {
-      status.textContent = 'Looking up…';
+      missing.innerHTML = '';
+      status.textContent = `Looking up ${code}…`;
       try {
         const response = await fetch(`/api/food/barcode?code=${encodeURIComponent(code)}`);
         const data = await response.json().catch(() => ({}));
         if (!sheet) return;
-        if (!response.ok || !data.food) { status.textContent = data.error || 'No nutrition data found for this barcode. Use Quick add instead.'; return; }
-        stopScan();
-        showDetail(ctx, cleanFood(data.food));
+        if (response.ok && data.food) { stopScan(); showDetail(ctx, cleanFood(data.food)); return; }
+        if (response.status === 404) { status.textContent = ''; showAddProduct(ctx, missing, code); return; }
+        status.textContent = data.error || 'Lookup is unavailable right now. Try again in a moment.';
       } catch (error) {
         if (sheet) status.textContent = 'Lookup is unavailable right now. Check your connection.';
       }
@@ -400,37 +479,146 @@
     body.querySelector('#barcode-form').onsubmit = event => {
       event.preventDefault();
       const code = input.value.replace(/\D/g, '');
-      if (code.length < 6) { status.textContent = 'Enter 6 to 14 digits.'; return; }
+      if (code.length < 6 || code.length > 14) { status.textContent = 'Enter 6 to 14 digits.'; return; }
       lookup(code);
     };
+
     const scanButton = body.querySelector('#barcode-scan');
     if (scanButton) scanButton.onclick = async () => {
+      const view = body.querySelector('#scan-view');
       const video = body.querySelector('#barcode-video');
+      const torch = body.querySelector('#scan-torch');
+      status.textContent = 'Starting camera…';
       try {
-        const detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
-        scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        scanStream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+        });
+        if (!sheet) { stopScan(); return; }
+        const track = scanStream.getVideoTracks()[0];
+        const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+        if (caps.focusMode && caps.focusMode.includes('continuous')) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+        if (caps.torch) {
+          torch.hidden = false;
+          torch.onclick = async () => {
+            const on = torch.getAttribute('aria-pressed') !== 'true';
+            try {
+              await track.applyConstraints({ advanced: [{ torch: on }] });
+              torch.setAttribute('aria-pressed', on ? 'true' : 'false');
+              torch.textContent = on ? '🔦 Light on' : '🔦 Flashlight';
+              torch.classList.toggle('sl-torch-on', on);
+            } catch (error) { status.textContent = 'This camera’s flashlight cannot be controlled from the browser.'; }
+          };
+        }
         video.srcObject = scanStream;
-        video.classList.remove('hidden');
+        view.classList.remove('hidden');
+        scanButton.classList.add('hidden');
         await video.play();
-        status.textContent = 'Point the camera at the barcode.';
+        status.textContent = caps.torch ? 'Hold the barcode inside the frame. Dark? Turn on the flashlight.' : 'Hold the barcode inside the frame, about 15 cm away.';
+        const read = await makeReader(video);
+        let busy = false;
         scanTimer = setInterval(async () => {
+          if (busy || !scanStream) return;
+          busy = true;
           try {
-            const codes = await detector.detect(video);
-            if (codes.length && codes[0].rawValue) {
-              const code = codes[0].rawValue.replace(/\D/g, '');
+            const raw = await read();
+            const code = raw ? String(raw).replace(/\D/g, '') : '';
+            if (code.length >= 6 && code.length <= 14 && scanStream) {
               stopScan();
-              video.classList.add('hidden');
+              if (navigator.vibrate) navigator.vibrate(120);
+              view.classList.add('hidden');
+              scanButton.classList.remove('hidden');
+              scanButton.textContent = '📷 Scan another';
               input.value = code;
               lookup(code);
             }
-          } catch (error) { /* keep scanning */ }
-        }, 400);
+          } finally { busy = false; }
+        }, 220);
       } catch (error) {
         stopScan();
-        status.textContent = 'Camera unavailable. Allow camera access or type the number.';
+        view.classList.add('hidden');
+        scanButton.classList.remove('hidden');
+        status.textContent = error && error.name === 'NotAllowedError'
+          ? 'Camera access was blocked. Allow the camera for this site in your browser settings, or type the number.'
+          : 'Could not start the camera. Type the number under the barcode instead.';
+      }
+      const stop = body.querySelector('#scan-stop');
+      if (stop) stop.onclick = () => { stopScan(); view.classList.add('hidden'); scanButton.classList.remove('hidden'); status.textContent = ''; };
+    };
+    if (startCamera && scanButton) scanButton.click(); else input.focus();
+  }
+
+  function showAddProduct(ctx, container, code) {
+    container.innerHTML = `
+      <form id="add-product" class="mt-2 space-y-3 rounded-2xl border border-amber-300/30 bg-amber-300/5 p-4">
+        <div>
+          <p class="font-semibold text-white">Not in any database yet</p>
+          <p class="text-xs text-slate-400 mt-0.5">Copy the nutrition label once. It goes in your diary now, and everyone who scans ${ctx.esc(code)} after you will find it.</p>
+        </div>
+        <label class="block text-xs text-slate-400">Product name
+          <input name="name" required minlength="2" maxlength="80" placeholder="e.g. Al Ain Water 500 ml" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder-slate-500">
+        </label>
+        <label class="block text-xs text-slate-400">Brand (optional)
+          <input name="brand" maxlength="60" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+        </label>
+        <fieldset class="text-xs text-slate-400">
+          <legend class="mb-1">The label's numbers are</legend>
+          <div class="flex gap-2">
+            <label class="flex-1 flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200"><input type="radio" name="basis" value="100g" checked class="text-cyan-400 bg-transparent"> per 100 g / ml</label>
+            <label class="flex-1 flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200"><input type="radio" name="basis" value="serving" class="text-cyan-400 bg-transparent"> per serving</label>
+          </div>
+        </fieldset>
+        <label class="block text-xs text-slate-400">Serving size in grams <span data-serving-hint>(optional)</span>
+          <input name="servingGrams" type="number" inputmode="decimal" min="0.1" max="3000" step="any" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white tabular-nums">
+        </label>
+        <div class="grid grid-cols-2 gap-3">
+          ${[['kcal', 'Calories (kcal)'], ['protein', 'Protein (g)'], ['carbs', 'Carbs (g)'], ['fat', 'Fat (g)']].map(([n, l]) => `
+            <label class="text-xs text-slate-400">${l}
+              <input name="${n}" type="number" inputmode="decimal" min="0" step="any" required class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white tabular-nums">
+            </label>`).join('')}
+        </div>
+        <p id="add-product-error" role="alert" class="text-sm text-rose-300"></p>
+        <button type="submit" class="w-full rounded-xl bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Save product</button>
+      </form>`;
+    const form = container.querySelector('#add-product');
+    const error = form.querySelector('#add-product-error');
+    const hint = form.querySelector('[data-serving-hint]');
+    form.querySelectorAll('input[name=basis]').forEach(radio => {
+      radio.onchange = () => {
+        const perServing = form.elements.basis.value === 'serving';
+        form.elements.servingGrams.required = perServing;
+        hint.textContent = perServing ? '(required)' : '(optional)';
+      };
+    });
+    form.elements.name.focus();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      error.textContent = '';
+      const values = Object.fromEntries(new FormData(form).entries());
+      const payload = { ...values, barcode: code, servingLabel: values.servingGrams ? `1 serving (${values.servingGrams} g)` : '' };
+      const button = form.querySelector('button[type=submit]');
+      button.disabled = true;
+      button.textContent = 'Saving…';
+      try {
+        const response = await fetch('/api/food/custom', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const data = await response.json().catch(() => ({}));
+        if (!sheet) return;
+        if (response.ok && data.food) { showDetail(ctx, cleanFood(data.food)); return; }
+        if (response.status === 422 || response.status === 400) { error.textContent = data.error || 'Check the numbers.'; return; }
+        // Saving for everyone failed: still let the user log it on this device.
+        const factor = values.basis === 'serving' ? 100 / Number(values.servingGrams) : 1;
+        showDetail(ctx, cleanFood({
+          id: `custom:${code}`, name: values.name, brand: values.brand, source: 'Custom',
+          per100g: { kcal: values.kcal * factor, protein: values.protein * factor, carbs: values.carbs * factor, fat: values.fat * factor },
+          servings: values.servingGrams ? [{ label: payload.servingLabel, grams: Number(values.servingGrams) }] : []
+        }));
+      } catch (err) {
+        if (sheet) error.textContent = 'Could not save. Check your connection.';
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Save product';
       }
     };
-    input.focus();
   }
 
   function showQuick(ctx) {
@@ -496,7 +684,7 @@
     }
     const p = food.per100g;
     body.innerHTML = `
-      ${editEntry ? '' : '<button type="button" id="detail-back" class="mb-3 text-sm font-semibold text-cyan-300 hover:underline">‹ Back to results</button>'}
+      ${editEntry ? '' : '<button type="button" id="detail-back" class="mb-3 text-sm font-semibold text-cyan-300 hover:underline">‹ Back</button>'}
       <h3 class="font-display text-xl font-bold text-white">${esc(food.name)}</h3>
       <p class="text-xs text-slate-400 mt-0.5">${food.brand ? `${esc(food.brand)} · ` : ''}${esc(food.source || 'Custom')} · per 100 g: ${fmtInt(p.kcal)} kcal, P ${round1(p.protein)} g, C ${round1(p.carbs)} g, F ${round1(p.fat)} g</p>
       <form id="detail-form" class="mt-4 space-y-4">

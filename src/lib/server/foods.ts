@@ -26,12 +26,13 @@ export interface Food {
   id: string;
   name: string;
   brand: string;
-  source: "USDA" | "Open Food Facts";
+  source: "USDA" | "Open Food Facts" | "Sportlab" | "Community";
   per100g: Nutrients;
   servings: Serving[];
 }
 
 import { matchBasics } from "@/lib/server/food-basics";
+import { supabaseAdminRequest } from "@/lib/server/supabase";
 
 const USER_AGENT = "Sportlab/1.0 (https://eat-right.vercel.app)";
 const TIMEOUT_MS = 8000;
@@ -55,11 +56,26 @@ function titleCase(text: string): string {
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
-function validNutrients(n: Partial<Nutrients>): n is Nutrients {
-  return (
-    n.kcal != null && n.protein != null && n.carbs != null && n.fat != null &&
-    n.kcal <= 950 && n.protein <= 100 && n.carbs <= 100 && n.fat <= 100
-  );
+/**
+ * Accuracy check. Calories must agree with the macros (4 kcal/g protein and carbs, 9 kcal/g fat)
+ * and the macros cannot weigh more than the food. Missing calories are filled in from the macros.
+ * Alcohol (7 kcal/g) can push calories above the macros; sugar alcohols and fibre can pull them below.
+ */
+export function validNutrients(
+  n: Partial<Nutrients>,
+  extra: { alcohol?: number | null; polyols?: number | null } = {}
+): n is Nutrients {
+  if (n.protein == null || n.carbs == null || n.fat == null) return false;
+  if (n.protein > 100 || n.carbs > 100 || n.fat > 100) return false;
+  if (n.protein + n.carbs + n.fat > 102) return false;
+  const fromMacros = 4 * (n.protein + n.carbs) + 9 * n.fat;
+  if (n.kcal == null) n.kcal = fromMacros;
+  if (n.kcal > 950) return false;
+  const alcohol = extra.alcohol ?? 0;
+  const polyols = extra.polyols ?? 0;
+  const high = fromMacros * 1.3 + 20 + alcohol * 7;
+  const low = fromMacros * 0.7 - 20 - polyols * 2.4 - (n.fiber ?? 0) * 2;
+  return n.kcal <= high && n.kcal >= low;
 }
 
 function cleanServings(list: Serving[]): Serving[] {
@@ -90,6 +106,7 @@ interface UsdaFood {
   foodMeasures?: UsdaMeasure[];
   servingSize?: number;
   servingSizeUnit?: string;
+  gtinUpc?: string;
 }
 
 function usdaToFood(item: UsdaFood): Food | null {
@@ -162,9 +179,13 @@ interface OffProduct {
   serving_size?: string;
   serving_quantity?: number | string;
   serving_quantity_unit?: string;
+  unique_scans_n?: number;
 }
 
-const OFF_FIELDS = "code,product_name,product_name_en,generic_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit";
+const OFF_FIELDS = "code,product_name,product_name_en,generic_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,unique_scans_n";
+
+// How many people scanned each product: popular products tend to have checked, complete labels.
+const popularity = new Map<string, number>();
 
 function offBrand(brands: OffProduct["brands"]): string {
   const list = Array.isArray(brands) ? brands : typeof brands === "string" ? brands.split(",") : [];
@@ -173,7 +194,7 @@ function offBrand(brands: OffProduct["brands"]): string {
 }
 
 function offToFood(p: OffProduct): Food | null {
-  const name = (p.product_name || p.product_name_en || p.generic_name || "").trim();
+  const name = (p.product_name_en || p.product_name || p.generic_name || "").trim();
   if (!p.code || !name) return null;
   const n = p.nutriments ?? {};
   const kj = num(n["energy-kj_100g"]) ?? num(n["energy_100g"]);
@@ -185,7 +206,12 @@ function offToFood(p: OffProduct): Food | null {
     fiber: num(n["fiber_100g"]),
     sugar: num(n["sugars_100g"]),
   };
-  if (!validNutrients(per100g)) return null;
+  if (!validNutrients(per100g, { alcohol: num(n["alcohol_100g"]), polyols: num(n["polyols_100g"]) })) return null;
+  const scans = num(p.unique_scans_n);
+  if (scans) {
+    if (popularity.size > 20000) popularity.clear();
+    popularity.set(`off:${p.code}`, scans);
+  }
 
   const servings: Serving[] = [];
   const qty = num(p.serving_quantity);
@@ -218,7 +244,19 @@ async function searchOpenFoodFacts(query: string): Promise<Food[]> {
   return (data.hits ?? []).map(offToFood).filter((f): f is Food => f !== null);
 }
 
-export async function lookupBarcode(code: string): Promise<Food | null> {
+/** The same product can be printed as UPC-A (12 digits), EAN-13 (13) or GTIN-14; try each form. */
+export function barcodeVariants(code: string): string[] {
+  const digits = code.replace(/\D/g, "");
+  const core = digits.replace(/^0+/, "");
+  const out = new Set<string>([digits]);
+  if (core.length >= 6) {
+    out.add(core);
+    for (const len of [8, 12, 13, 14]) if (core.length <= len) out.add(core.padStart(len, "0"));
+  }
+  return [...out].filter((c) => c.length >= 6 && c.length <= 14);
+}
+
+async function offProduct(code: string): Promise<Food | null> {
   const response = await fetch(
     `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`,
     {
@@ -232,6 +270,91 @@ export async function lookupBarcode(code: string): Promise<Food | null> {
   const data = (await response.json()) as { status?: number; product?: OffProduct };
   if (data.status !== 1 || !data.product) return null;
   return offToFood({ ...data.product, code });
+}
+
+async function usdaBranded(variants: string[]): Promise<Food | null> {
+  const key = process.env.USDA_API_KEY;
+  if (!key) return null;
+  const params = new URLSearchParams({ query: variants[0], dataType: "Branded", pageSize: "10" });
+  const response = await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?${params}`, {
+    headers: { "X-Api-Key": key, Accept: "application/json" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!response.ok) return null;
+  const data = (await response.json()) as { foods?: UsdaFood[] };
+  const wanted = new Set(variants.map((v) => v.replace(/^0+/, "")));
+  const match = (data.foods ?? []).find((f) => f.gtinUpc && wanted.has(f.gtinUpc.replace(/^0+/, "")));
+  return match ? usdaToFood(match) : null;
+}
+
+interface CustomRow {
+  barcode: string; name: string; brand: string; kcal: number; protein: number; carbs: number; fat: number;
+  serving_label: string | null; serving_g: number | null;
+}
+
+async function communityFood(variants: string[]): Promise<Food | null> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
+  const list = variants.map((v) => `"${v}"`).join(",");
+  const rows = await supabaseAdminRequest<CustomRow[]>(
+    `sportlab_custom_foods?select=barcode,name,brand,kcal,protein,carbs,fat,serving_label,serving_g&barcode=in.(${list})&limit=1`
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: `community:${row.barcode}`,
+    name: row.name,
+    brand: row.brand,
+    source: "Community",
+    per100g: roundNutrients({ kcal: Number(row.kcal), protein: Number(row.protein), carbs: Number(row.carbs), fat: Number(row.fat), fiber: null, sugar: null }),
+    servings: row.serving_g ? [{ label: row.serving_label || "1 serving", grams: Number(row.serving_g) }] : [],
+  };
+}
+
+/** Open Food Facts first (any barcode form), then USDA branded foods, then products added by Sportlab users. */
+export async function lookupBarcode(code: string): Promise<Food | null> {
+  const variants = barcodeVariants(code);
+  const off = await Promise.allSettled(variants.slice(0, 4).map(offProduct));
+  for (const result of off) if (result.status === "fulfilled" && result.value) return result.value;
+  const failures = off.filter((r) => r.status === "rejected").length;
+
+  const [usda, community] = await Promise.allSettled([usdaBranded(variants), communityFood(variants)]);
+  if (usda.status === "fulfilled" && usda.value) return usda.value;
+  if (community.status === "fulfilled" && community.value) return community.value;
+  if (community.status === "rejected") console.error("Community food lookup failed.", community.reason);
+  if (failures === Math.min(variants.length, 4)) throw new Error("Open Food Facts is unavailable.");
+  return null;
+}
+
+export interface CustomFoodInput {
+  barcode: string; name: string; brand: string;
+  per100g: { kcal: number; protein: number; carbs: number; fat: number };
+  serving: { label: string; grams: number } | null;
+}
+
+/** Saves a product typed from its nutrition label so the next person who scans it finds it. */
+export async function saveCommunityFood(input: CustomFoodInput): Promise<Food> {
+  const row = {
+    barcode: input.barcode,
+    name: input.name,
+    brand: input.brand,
+    kcal: round(input.per100g.kcal, 0),
+    protein: round(input.per100g.protein),
+    carbs: round(input.per100g.carbs),
+    fat: round(input.per100g.fat),
+    serving_label: input.serving?.label ?? null,
+    serving_g: input.serving?.grams ?? null,
+  };
+  await supabaseAdminRequest<unknown>("sportlab_custom_foods?on_conflict=barcode", {
+    method: "POST",
+    headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+    body: JSON.stringify(row),
+  });
+  return (await communityFood([input.barcode])) ?? {
+    id: `community:${input.barcode}`, name: row.name, brand: row.brand, source: "Community",
+    per100g: { kcal: row.kcal, protein: row.protein, carbs: row.carbs, fat: row.fat, fiber: null, sugar: null },
+    servings: row.serving_g ? [{ label: row.serving_label || "1 serving", grams: row.serving_g }] : [],
+  };
 }
 
 function roundNutrients(n: Nutrients): Nutrients {
@@ -256,6 +379,8 @@ function score(food: Food, words: string[]): number {
     else s -= 3;
   }
   if (food.source === "USDA") s += 1;
+  const scans = popularity.get(food.id);
+  if (scans) s += Math.min(Math.log10(scans + 1), 3) * 0.35;
   if (!food.brand) s += 0.5;
   s -= Math.min(name.length, 80) / 80;
   return s;
@@ -280,7 +405,7 @@ export async function searchFoods(rawQuery: string): Promise<Food[]> {
   const words = key.split(" ").filter(Boolean);
   const results = all
     .filter((f) => {
-      const k = `${f.name.toLowerCase()}|${f.brand.toLowerCase()}|${f.per100g.kcal}`;
+      const k = `${f.name.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").trim()}|${f.per100g.kcal}|${f.per100g.protein}`;
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
