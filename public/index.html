@@ -146,6 +146,21 @@
       let ownedDisciplines = new Set();
       let activeCheckout = null;
       let checkoutVerifying = false;
+      // Inside the Google Play app (Trusted Web Activity) purchases are hidden, because
+      // Play policy requires Google Play Billing for digital unlocks. Disciplines already
+      // unlocked on the account stay available. Add ?source=play to a URL to preview this mode.
+      const PLAY_APP_PACKAGE = 'app.vercel.eat_right.twa';
+      const inPlayApp = (() => {
+        const launchedFromPlayApp = document.referrer.startsWith(`android-app://${PLAY_APP_PACKAGE}`) ||
+          new URLSearchParams(window.location.search).get('source') === 'play';
+        try {
+          if (launchedFromPlayApp) sessionStorage.setItem('sportlab_play_app', '1');
+          return sessionStorage.getItem('sportlab_play_app') === '1';
+        } catch (error) {
+          return launchedFromPlayApp;
+        }
+      })();
+      const lockedLabel = inPlayApp ? ' · Locked' : ' · AED 120 one-time';
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         state = Object.assign({}, defaultState, raw ? JSON.parse(raw) : {});
@@ -517,7 +532,7 @@
               <form id="workout-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label class="text-xs text-slate-400">Discipline
                   <select name="sport" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
-                    ${workoutDisciplines.map(sport => `<option value="${esc(sport)}" ${selectedSport === sport ? 'selected' : ''}>${esc(sport)}${paidDisciplines.has(sport) ? (ownedDisciplines.has(sport) ? ' · Unlocked' : ' · AED 120 one-time') : ' · Free'}</option>`).join('')}
+                    ${workoutDisciplines.map(sport => `<option value="${esc(sport)}" ${selectedSport === sport ? 'selected' : ''}>${esc(sport)}${paidDisciplines.has(sport) ? (ownedDisciplines.has(sport) ? ' · Unlocked' : lockedLabel) : ' · Free'}</option>`).join('')}
                   </select>
                 </label>
                 <label class="text-xs text-slate-400">Training location
@@ -545,16 +560,18 @@
                 </div>
                 ${isPaid ? `
                   <div class="sm:col-span-2 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
-                    <p class="font-semibold ${isOwned ? 'text-cyan-200' : 'text-amber-200'}">${esc(selectedSport)}${isOwned ? ' · Unlocked' : ' · AED 120 one-time'}</p>
-                    <p class="mt-1 text-sm text-slate-300">${isOwned ? 'This discipline is unlocked on your account.' : 'Sign in to your account, then pay securely on this page. The unlock is saved to your account after Ziina confirms payment.'}</p>
+                    <p class="font-semibold ${isOwned ? 'text-cyan-200' : 'text-amber-200'}">${esc(selectedSport)}${isOwned ? ' · Unlocked' : lockedLabel}</p>
+                    <p class="mt-1 text-sm text-slate-300">${isOwned ? 'This discipline is unlocked on your account.' : inPlayApp ? 'This discipline is not unlocked on your account. Weightlifting and HIIT are free to use.' : 'Sign in to your account, then pay securely on this page. The unlock is saved to your account after Ziina confirms payment.'}</p>
                   </div>
                 ` : ''}
-                ${needsCheckout
+                ${needsCheckout && inPlayApp
+                  ? '<button type="button" disabled class="sm:col-span-2 rounded-xl border border-slate-700 px-5 py-2.5 text-sm font-semibold text-slate-400 cursor-not-allowed">Locked on this account</button>'
+                  : needsCheckout
                   ? `<button type="button" data-buy-discipline="${esc(selectedSport)}" class="sm:col-span-2 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Unlock ${esc(selectedSport)} · AED 120</button>`
                   : '<button type="submit" class="sm:col-span-2 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Generate &amp; save workout</button>'}
               </form>
               ${state.feedback ? `<p role="status" class="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-cyan-300">${esc(state.feedback)}</p>` : ''}
-              ${activeCheckout ? `
+              ${activeCheckout && !inPlayApp ? `
                 <section class="rounded-xl border border-cyan-400/30 bg-slate-950 p-4" aria-label="Secure Ziina checkout">
                   <div class="mb-3 flex items-center justify-between gap-3">
                     <div>
@@ -757,7 +774,7 @@
             event.preventDefault();
             const sport = workoutForm.elements.sport.value;
             if (paidDisciplines.has(sport) && !ownedDisciplines.has(sport)) {
-              state.feedback = 'Unlock this discipline before generating its workout.';
+              state.feedback = inPlayApp ? 'This discipline is not unlocked on your account.' : 'Unlock this discipline before generating its workout.';
               render();
               return;
             }
@@ -973,7 +990,7 @@
       }
 
       async function startDisciplineCheckout(discipline) {
-        if (!paidDisciplines.has(discipline)) return;
+        if (inPlayApp || !paidDisciplines.has(discipline)) return;
         if (!accountSession) {
           accountMessage = 'Sign in or create an account before unlocking a discipline.';
           state.activeTab = 'profile';
