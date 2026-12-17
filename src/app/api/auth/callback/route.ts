@@ -5,6 +5,7 @@ import {
   type SupabaseSession,
 } from "@/lib/server/supabase";
 import { recordAccount } from "@/lib/server/tracking";
+import { PKCE_COOKIE } from "@/lib/server/pkce";
 
 function readCookie(request: Request, name: string): string | null {
   const match = (request.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(`${name}=`));
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
   const origin = getRequestOrigin(request);
   const url = new URL(request.url);
   const secure = origin.startsWith("https:") ? "; Secure" : "";
-  const clearPkce = `sportlab_pkce=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
+  const clearPkce = `${PKCE_COOKIE}=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
   const back = (query: string) =>
     new Response(null, {
       status: 303,
@@ -28,8 +29,10 @@ export async function GET(request: Request) {
   if (providerError) return back(`auth_error=${encodeURIComponent(providerError.slice(0, 200))}`);
 
   const code = url.searchParams.get("code");
-  const verifier = readCookie(request, "sportlab_pkce");
-  if (!code || !verifier) return back(`auth_error=${encodeURIComponent("Sign-in expired. Please try again.")}`);
+  const verifier = readCookie(request, PKCE_COOKIE);
+  if (!code || !verifier) {
+    return back(`auth_error=${encodeURIComponent("This link expired or was opened on a different device or browser. Request a new one and open it on this device.")}`);
+  }
 
   try {
     const response = await supabaseAuthRequest("token?grant_type=pkce", {
@@ -38,13 +41,14 @@ export async function GET(request: Request) {
     });
     const session = (await response.json()) as SupabaseSession & { user?: { id?: string; email?: string } };
     if (!response.ok || !session.access_token || !session.refresh_token) {
-      return back(`auth_error=${encodeURIComponent("Google sign-in failed. Please try again.")}`);
+      return back(`auth_error=${encodeURIComponent("Sign-in failed. The link may have expired; please try again.")}`);
     }
     if (session.user) await recordAccount(session.user);
-    const done = back("auth=google");
+    const next = url.searchParams.get("next");
+    const done = back(next === "reset" ? "auth=reset" : next === "confirm" ? "auth=confirmed" : "auth=google");
     return setSessionCookies(done, session, request);
   } catch (error) {
     console.error("Google sign-in could not be completed.", error);
-    return back(`auth_error=${encodeURIComponent("Google sign-in is unavailable right now.")}`);
+    return back(`auth_error=${encodeURIComponent("Sign-in is unavailable right now. Try again shortly.")}`);
   }
 }

@@ -809,7 +809,18 @@
               <h1 class="font-display text-2xl font-bold text-white mt-1">${name ? `Welcome, ${esc(name)}` : 'Your Sportlab account'}</h1>
               <p class="text-sm text-slate-400 mt-1">Use your email and password to keep paid discipline unlocks on your account.</p>
             </div>
+            ${accountMode === 'newpassword' ? `
+              <form id="new-password-form" class="space-y-3 rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4">
+                <p class="font-semibold text-white">Choose a new password</p>
+                ${accountMessage ? `<p role="status" class="text-sm text-amber-200">${esc(accountMessage)}</p>` : ''}
+                <label class="block text-xs text-slate-400">New password
+                  <input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+                </label>
+                <button type="submit" class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Save new password</button>
+              </form>
+            ` : ''}
             ${accountSession ? `
+              ${accountMessage && accountMode !== 'newpassword' ? `<p role="status" class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 px-4 py-3 text-sm text-cyan-100">${esc(accountMessage)}</p>` : ''}
               <div class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 text-sm text-slate-200">
                 Signed in as <span class="font-semibold text-white">${esc(accountSession.email)}</span>.
                 ${ownedDisciplines.size ? `Your unlocked disciplines: ${Array.from(ownedDisciplines).map(esc).join(', ')}.` : 'No paid disciplines unlocked yet.'}
@@ -826,6 +837,7 @@
               </a>
               <div class="flex items-center gap-3 text-xs text-slate-500" aria-hidden="true"><span class="h-px flex-1 bg-slate-700"></span>or use email<span class="h-px flex-1 bg-slate-700"></span></div>
               <form id="account-form" class="space-y-3">
+                ${accountMode === 'reset' ? '<p class="text-sm text-slate-300">Enter your email and we will send you a link to choose a new password. Open it on this device.</p>' : ''}
                 ${accountMode === 'signup' ? `
                   <label class="block text-xs text-slate-400">Name
                     <input name="name" required maxlength="60" autocomplete="name" placeholder="Your name" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
@@ -834,12 +846,14 @@
                 <label class="block text-xs text-slate-400">Email
                   <input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
                 </label>
+                ${accountMode === 'reset' ? '' : `
                 <label class="block text-xs text-slate-400">Password
                   <input name="password" type="password" required minlength="8" maxlength="128" autocomplete="${accountMode === 'signup' ? 'new-password' : 'current-password'}" placeholder="At least 8 characters" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
-                </label>
-                <button type="submit" ${accountChecking ? 'disabled' : ''} class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 disabled:cursor-wait disabled:opacity-60">${accountChecking ? 'Checking account…' : accountMode === 'signup' ? 'Create account' : 'Sign in'}</button>
+                </label>`}
+                ${accountMode === 'login' ? '<button type="button" data-account-mode="reset" class="text-xs font-semibold text-cyan-300 hover:underline">Forgot password?</button>' : ''}
+                <button type="submit" ${accountChecking ? 'disabled' : ''} class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 disabled:cursor-wait disabled:opacity-60">${accountChecking ? 'Checking account…' : accountMode === 'signup' ? 'Create account' : accountMode === 'reset' ? 'Send reset link' : 'Sign in'}</button>
               </form>
-              <button type="button" data-account-mode="${accountMode === 'signup' ? 'login' : 'signup'}" class="text-sm text-cyan-300 hover:underline">${accountMode === 'signup' ? 'Already have an account? Sign in' : 'New to Sportlab? Create an account'}</button>
+              <button type="button" data-account-mode="${accountMode === 'login' ? 'signup' : 'login'}" class="text-sm text-cyan-300 hover:underline">${accountMode === 'signup' ? 'Already have an account? Sign in' : accountMode === 'reset' ? 'Back to sign in' : 'New to Sportlab? Create an account'}</button>
               <p class="text-xs text-slate-400">If email confirmation is enabled, verify your address before signing in. Workout and progress logs remain on this device.</p>
             `}
           </section>
@@ -987,10 +1001,29 @@
           event.preventDefault();
           void submitAccountForm(accountForm);
         };
-        const accountModeButton = document.querySelector('[data-account-mode]');
-        if (accountModeButton) accountModeButton.onclick = () => {
-          accountMode = accountModeButton.getAttribute('data-account-mode');
-          accountMessage = '';
+        document.querySelectorAll('[data-account-mode]').forEach(accountModeButton => {
+          accountModeButton.onclick = () => {
+            accountMode = accountModeButton.getAttribute('data-account-mode');
+            accountMessage = '';
+            render();
+          };
+        });
+        const newPasswordForm = document.getElementById('new-password-form');
+        if (newPasswordForm) newPasswordForm.onsubmit = async event => {
+          event.preventDefault();
+          try {
+            const response = await fetch('/api/auth', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ mode: 'update_password', password: newPasswordForm.elements.password.value })
+            });
+            const result = await readApiResponse(response);
+            if (!response.ok) throw new Error(result.error || 'Could not change the password.');
+            accountMode = 'login';
+            accountMessage = 'Password changed. You are signed in.';
+          } catch (error) {
+            accountMessage = error instanceof Error ? error.message : 'Could not change the password.';
+          }
           render();
         };
         const logoutButton = document.getElementById('btn-account-logout');
@@ -1114,7 +1147,7 @@
         const payload = {
           mode: accountMode,
           email: fields.get('email'),
-          password: fields.get('password'),
+          ...(accountMode === 'reset' ? {} : { password: fields.get('password') }),
           ...(accountMode === 'signup' ? { name: fields.get('name') } : {})
         };
         accountMessage = '';
@@ -1125,8 +1158,15 @@
             body: JSON.stringify(payload)
           });
           const result = await readApiResponse(response);
+          if (accountMode === 'reset') {
+            if (!response.ok) throw new Error(result.error || 'Could not send the reset link.');
+            accountMessage = 'If that email has an account, a reset link is on its way. Open it on this device to choose a new password.';
+            accountMode = 'login';
+            render();
+            return;
+          }
           if (response.status === 202 && result.confirmationRequired) {
-            accountMessage = 'Account created. Check your email to confirm the address, then sign in.';
+            accountMessage = 'Account created. Open the link in your email on this device and you will be signed in.';
             accountMode = 'login';
             render();
             return;
@@ -1262,7 +1302,10 @@
         if (authParams.has('auth') || authParams.has('auth_error')) {
           state.activeTab = 'profile';
           const problem = authParams.get('auth_error');
+          const done = authParams.get('auth');
           if (problem) accountMessage = `Google sign-in: ${problem.slice(0, 200)}`;
+          else if (done === 'reset') { accountMode = 'newpassword'; accountMessage = ''; }
+          else if (done === 'confirmed') accountMessage = 'Email confirmed. You are signed in.';
           window.history.replaceState(null, '', window.location.pathname);
         }
       } catch (error) { /* ignore malformed URLs */ }

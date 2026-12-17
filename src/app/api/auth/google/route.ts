@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { newPkce } from "@/lib/server/pkce";
 import { getRequestOrigin, getSupabaseAuthConfig } from "@/lib/server/supabase";
 
 // Starts "Sign in with Google": Supabase handles Google, then sends the user back to /api/auth/callback
@@ -11,20 +11,18 @@ export async function GET(request: Request) {
   } catch {
     return Response.redirect(`${origin}/index.html?auth_error=${encodeURIComponent("Sign-in is not configured yet.")}`, 303);
   }
-  const verifier = randomBytes(32).toString("base64url");
-  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const pkce = newPkce(origin);
   const params = new URLSearchParams({
     provider: "google",
     redirect_to: `${origin}/api/auth/callback`,
-    code_challenge: challenge,
+    code_challenge: pkce.challenge,
     code_challenge_method: "s256",
   });
-  const secure = origin.startsWith("https:") ? "; Secure" : "";
   return new Response(null, {
     status: 303,
     headers: {
       Location: `${url}/auth/v1/authorize?${params}`,
-      "Set-Cookie": `sportlab_pkce=${verifier}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=600${secure}`,
+      "Set-Cookie": pkce.cookie,
       "Cache-Control": "no-store",
     },
   });

@@ -11,6 +11,18 @@ import {
   type SupabaseUser,
 } from "@/lib/server/supabase";
 import { recordAccount } from "@/lib/server/tracking";
+import { newPkce } from "@/lib/server/pkce";
+import { getRequestOrigin } from "@/lib/server/supabase";
+
+function friendlyAuthError(message: string): string {
+  if (/invalid login credentials/i.test(message)) {
+    return "Wrong email or password. Tap “Forgot password?” to set a new one, or continue with Google if you used Google before.";
+  }
+  if (/email not confirmed/i.test(message)) return "Confirm your email first: open the link we sent you, then sign in.";
+  if (/already registered|already exists/i.test(message)) return "An account with this email already exists. Sign in, or use “Forgot password?”.";
+  if (/rate limit|too many/i.test(message)) return "Too many attempts. Wait a minute and try again.";
+  return message;
+}
 
 function noStoreHeaders() {
   return { "Cache-Control": "no-store" };
@@ -89,6 +101,55 @@ export async function POST(request: Request) {
   if (body.mode === "logout") {
     return clearSessionCookies(Response.json({ ok: true }), request);
   }
+  if (body.mode === "reset") {
+    const resetEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetEmail)) {
+      return Response.json({ error: "Enter the email you signed up with." }, { status: 400 });
+    }
+    const origin = getRequestOrigin(request);
+    const pkce = newPkce(origin);
+    try {
+      const redirect = encodeURIComponent(`${origin}/api/auth/callback?next=reset`);
+      const response = await supabaseAuthRequest(`recover?redirect_to=${redirect}`, {
+        method: "POST",
+        body: JSON.stringify({ email: resetEmail, code_challenge: pkce.challenge, code_challenge_method: "s256" }),
+      });
+      if (response.status === 429) return Response.json({ error: "Too many requests. Wait a minute and try again." }, { status: 429 });
+      // Same answer whether or not the email has an account, so nobody can probe for accounts.
+      const reply = Response.json({ ok: true }, { headers: noStoreHeaders() });
+      reply.headers.append("Set-Cookie", pkce.cookie);
+      return reply;
+    } catch (error) {
+      console.error("Password reset request failed.", error);
+      return Response.json({ error: "Account service is unavailable. Try again shortly." }, { status: 503 });
+    }
+  }
+
+  if (body.mode === "update_password") {
+    const newPassword = typeof body.password === "string" ? body.password : "";
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      return Response.json({ error: "Use a password of at least 8 characters." }, { status: 400 });
+    }
+    const { accessToken } = readSessionTokens(request);
+    if (!accessToken) return Response.json({ error: "Open the reset link from your email again." }, { status: 401 });
+    try {
+      const response = await supabaseAuthRequest("user", {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ password: newPassword }),
+      });
+      const result = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!response.ok) {
+        const message = typeof result.msg === "string" ? result.msg : typeof result.message === "string" ? result.message : "Could not change the password.";
+        return Response.json({ error: friendlyAuthError(message) }, { status: response.status >= 500 ? 502 : response.status });
+      }
+      return Response.json({ ok: true, user: publicUser(result as unknown as SupabaseUser) }, { headers: noStoreHeaders() });
+    } catch (error) {
+      console.error("Password update failed.", error);
+      return Response.json({ error: "Account service is unavailable. Try again shortly." }, { status: 503 });
+    }
+  }
+
   if (body.mode !== "signup" && body.mode !== "login") {
     return Response.json({ error: "Choose sign up or sign in." }, { status: 400 });
   }
@@ -107,11 +168,16 @@ export async function POST(request: Request) {
   }
 
   try {
+    // Sign-up confirmation links come back to Sportlab and sign the user straight in (PKCE).
+    const origin = getRequestOrigin(request);
+    const pkce = body.mode === "signup" ? newPkce(origin) : null;
     const path =
-      body.mode === "signup" ? "signup" : "token?grant_type=password";
+      body.mode === "signup"
+        ? `signup?redirect_to=${encodeURIComponent(`${origin}/api/auth/callback?next=confirm`)}`
+        : "token?grant_type=password";
     const authBody =
       body.mode === "signup"
-        ? { email, password, data: { full_name: name } }
+        ? { email, password, data: { full_name: name }, code_challenge: pkce!.challenge, code_challenge_method: "s256" }
         : { email, password };
     const response = await supabaseAuthRequest(path, {
       method: "POST",
@@ -126,7 +192,7 @@ export async function POST(request: Request) {
             ? result.message
             : "Account request failed.";
       const status = response.status >= 400 && response.status < 500 ? response.status : 502;
-      return Response.json({ error: message }, { status });
+      return Response.json({ error: friendlyAuthError(message) }, { status });
     }
 
     if (authSession(result)) {
@@ -137,13 +203,15 @@ export async function POST(request: Request) {
     }
 
     if (!authSession(result)) {
-      return Response.json(
+      const pending = Response.json(
         {
           user: result.user ? publicUser(result.user as SupabaseUser) : null,
           confirmationRequired: body.mode === "signup",
         },
         { status: body.mode === "signup" ? 202 : 502, headers: noStoreHeaders() }
       );
+      if (pkce) pending.headers.append("Set-Cookie", pkce.cookie);
+      return pending;
     }
 
     return setSessionCookies(
