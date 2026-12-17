@@ -4,11 +4,12 @@
  * - Static files (scripts, icons, styles, fonts): serve cached copy, refresh in the background.
  * - Account, payment and other /api/ calls are never cached.
  */
-const VERSION = 'sportlab-v2';
+const VERSION = 'sportlab-v3';
 const APP_SHELL = [
   '/index.html',
   '/workout-generator.js',
   '/food-diary.js',
+  '/wellness.js',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -65,4 +66,15 @@ self.addEventListener('fetch', event => {
       })
     )
   );
+});
+
+// Tapping a reminder notification opens (or focuses) Sportlab.
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || '/index.html';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+    const open = windows.find(client => new URL(client.url).origin === self.location.origin);
+    if (open) return open.focus();
+    return self.clients.openWindow(target);
+  }));
 });

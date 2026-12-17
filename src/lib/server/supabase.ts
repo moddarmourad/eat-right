@@ -67,7 +67,9 @@ export async function supabaseAdminRequest<T>(
   const serviceRoleKey = getServiceRoleKey();
   const headers = new Headers(init.headers);
   headers.set("apikey", serviceRoleKey);
-  headers.set("Authorization", `Bearer ${serviceRoleKey}`);
+  // Legacy service_role keys are JWTs and go in both headers. New sb_secret_ keys belong only in
+  // apikey: Supabase's gateway swaps them for a service-role token itself.
+  if (serviceRoleKey.startsWith("eyJ")) headers.set("Authorization", `Bearer ${serviceRoleKey}`);
   if (init.body) headers.set("Content-Type", "application/json");
 
   const response = await fetch(`${url}/rest/v1/${path}`, {

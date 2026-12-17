@@ -8,6 +8,9 @@ export const trackedEvents = [
   "meal_generated",
   "macros_calculated",
   "weight_logged",
+  "water_logged",
+  "session_started",
+  "reminders_set",
 ] as const;
 
 export type TrackedEvent = (typeof trackedEvents)[number];

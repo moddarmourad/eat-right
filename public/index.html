@@ -76,6 +76,41 @@
       .sportlab-intro-cube { animation: none; }
     }
 
+    /* ---------- Wellness: water, reminders, sessions, badges ---------- */
+    .sl-bottle { position: relative; width: 84px; height: 150px; border-radius: 22px 22px 26px 26px; border: 2px solid rgba(103, 232, 249, .45); background: rgba(2, 6, 23, .5); overflow: hidden; box-shadow: inset 0 0 18px rgba(34, 211, 238, .12), 0 0 24px -6px rgba(34, 211, 238, .4); }
+    .sl-bottle::before { content: ""; position: absolute; top: -10px; left: 50%; width: 34px; height: 14px; transform: translateX(-50%); border-radius: 6px; background: rgba(103, 232, 249, .45); }
+    .sl-bottle-fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #67e8f9, #0ea5e9); transition: height .8s cubic-bezier(.2, .8, .2, 1); }
+    .sl-wave { position: absolute; top: -8px; left: -50%; width: 200%; height: 16px; background: radial-gradient(circle at 10px -2px, transparent 9px, #67e8f9 10px) 0 0 / 20px 16px repeat-x; animation: sl-wave 2.4s linear infinite; opacity: .9; }
+    @keyframes sl-wave { to { transform: translateX(20px); } }
+    .sl-bottle-label { position: absolute; inset: 0; display: grid; place-items: center; font: 700 18px "Afacad Flux", sans-serif; color: #f8fafc; text-shadow: 0 1px 6px rgba(2, 6, 23, .8); }
+    .sl-glass { width: 14px; height: 18px; border-radius: 3px 3px 5px 5px; border: 1.5px solid rgba(148, 163, 184, .45); }
+    .sl-glass-full { background: linear-gradient(180deg, #67e8f9, #0ea5e9); border-color: #22d3ee; }
+    .sl-switch { position: relative; width: 52px; height: 30px; border-radius: 999px; background: #334155; transition: background .2s; flex-shrink: 0; }
+    .sl-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #f8fafc; transition: transform .2s; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
+    .sl-switch-on { background: linear-gradient(135deg, #22d3ee, #0ea5e9); box-shadow: 0 0 16px -4px rgba(34, 211, 238, .8); }
+    .sl-switch-on::after { transform: translateX(22px); }
+    .sl-switch:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
+    .sl-toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 70; max-width: min(92vw, 440px); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; padding: 12px 16px; border-radius: 14px; background: rgba(15, 23, 42, .94); border: 1px solid rgba(34, 211, 238, .35); color: #e2e8f0; font-size: 14px; box-shadow: 0 12px 40px -10px rgba(0, 0, 0, .7); transition: opacity .25s, transform .25s; backdrop-filter: blur(10px); }
+    .sl-toast-show { opacity: 1; transform: translate(-50%, 0); }
+    .sl-confetti { position: fixed; inset: 0; z-index: 80; pointer-events: none; overflow: hidden; }
+    .sl-confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: sl-fall linear forwards; }
+    @keyframes sl-fall { to { transform: translate(var(--drift), 105vh) rotate(720deg); opacity: .8; } }
+    .sl-session { background: radial-gradient(800px 500px at 50% 0%, rgba(34, 211, 238, .18), transparent 60%), #020617; color: #f1f5f9; animation: sl-fade .25s ease both; }
+    .sl-clock-arc { transition: stroke-dasharray 1s linear; filter: drop-shadow(0 0 10px rgba(34, 211, 238, .5)); }
+    .sl-pulse { animation: sl-pulse 1.4s ease-in-out infinite; }
+    .dark body input[type="time"], .dark body select { color-scheme: dark; }
+    .sl-controls { background: linear-gradient(to top, #020617 72%, rgba(2, 6, 23, 0)); }
+    .dark body .sl-bottle { background: linear-gradient(180deg, rgba(34, 211, 238, .06), rgba(34, 211, 238, .12)); }
+    @keyframes sl-pulse { 50% { opacity: .45; } }
+    .sl-badge { transition: transform .2s ease; }
+    .sl-badge-on:hover { transform: translateY(-2px); }
+    .dark body .sl-badge-on { box-shadow: 0 0 22px -10px rgba(34, 211, 238, .7); }
+    .light body .sl-bottle { background: #e0f2fe; }
+    .light body .sl-store, .light body .sl-store [class~="text-white"] { color: #0f172a; }
+    @media (prefers-reduced-motion: reduce) {
+      .sl-wave, .sl-pulse, .sl-session { animation: none !important; }
+      .sl-bottle-fill, .sl-clock-arc { transition: none; }
+    }
     /* ---------- Premium dark + cyan layer ---------- */
     :root { --sl-cyan: #22d3ee; --sl-sky: #0ea5e9; --sl-glass: rgba(15, 23, 42, .62); --sl-line: rgba(148, 163, 184, .14); }
     .dark body {
@@ -195,6 +230,7 @@
 
   <script src="/workout-generator.js"></script>
   <script src="/food-diary.js"></script>
+  <script src="/wellness.js"></script>
   <script>
     (function () {
       const STORAGE_KEY = 'sportlab_allinone_v2';
@@ -315,7 +351,9 @@
         esc: value => esc(value),
         todayISO: () => todayISO(),
         targets: () => (state.macroInputs ? calculateDailyMacros(state.macroInputs) : null),
-        track: event => track(event)
+        track: event => track(event),
+        streak: () => calculateWorkoutStreak(),
+        inPlayApp
       };
 
       function todayISO() {
@@ -491,6 +529,7 @@
         return `
           <div class="space-y-5">
             ${window.SportlabDiary.render(diaryCtx)}
+            ${window.SportlabWellness.renderWater(diaryCtx)}
             <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
               <div>
                 <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Meal generator</p>
@@ -611,6 +650,7 @@
                   <span class="rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs text-slate-300">Home or gym</span>
                 </div>
                 <button type="button" data-scroll-to-builder class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Build my workout</button>
+                ${window.SportlabWellness.renderStoreBadges(diaryCtx)}
               </div>
               <div class="sportlab-intro-stage flex min-h-56 items-center justify-center" role="img" aria-label="Rotating three-dimensional Sportlab cube">
                 <div class="sportlab-intro-cube">
@@ -697,7 +737,10 @@
                       <span class="text-xs font-semibold text-cyan-400">${esc(formatDate(workout.date))} · ${esc(workout.estimatedMinutes ? `≈ ${workout.estimatedMinutes} min` : workout.duration)} · ${esc(workout.location || 'Home')}</span>
                       <h3 class="font-bold text-white mt-1">${esc(workout.sport)} · ${esc(workout.level)}</h3>
                     </div>
-                    <button type="button" data-del-workout="${esc(workout.id)}" class="text-xs text-rose-400 hover:underline">Remove</button>
+                    <div class="flex shrink-0 items-center gap-3">
+                      ${Array.isArray(workout.sections) && workout.sections.length ? `<button type="button" data-start-session="${esc(workout.id)}" class="rounded-xl bg-cyan-400 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-300">▶ Start guided session</button>` : ''}
+                      <button type="button" data-del-workout="${esc(workout.id)}" class="text-xs text-rose-400 hover:underline">Remove</button>
+                    </div>
                   </div>
                   ${Array.isArray(workout.sections) ? renderWorkoutSections(workout) : `<ol class="grid grid-cols-1 sm:grid-cols-2 gap-2">${(Array.isArray(workout.blocks) ? workout.blocks : []).map(block => `<li class="rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-200">${esc(block)}</li>`).join('')}</ol>`}
                 </article>
@@ -745,6 +788,7 @@
                 `).join('')}</div>
               </section>
             </div>
+            ${window.SportlabWellness.renderAchievements(diaryCtx)}
           </div>
         `;
       }
@@ -752,6 +796,8 @@
       function renderProfileTab() {
         const name = accountSession && (accountSession.name || accountSession.email);
         return `
+          <div class="space-y-5">
+          ${window.SportlabWellness.renderReminders(diaryCtx)}
           <section class="max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
             <div>
               <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Profile settings</p>
@@ -787,6 +833,7 @@
               <p class="text-xs text-slate-400">If email confirmation is enabled, verify your address before signing in. Workout and progress logs remain on this device.</p>
             `}
           </section>
+          </div>
         `;
       }
 
@@ -821,6 +868,9 @@
 
       function bindEvents() {
         if (state.activeTab === 'nutrition') window.SportlabDiary.bind(diaryCtx);
+        window.SportlabWellness.bindWater(diaryCtx);
+        window.SportlabWellness.bindReminders(diaryCtx);
+        window.SportlabWellness.bindSessions(diaryCtx);
         document.querySelectorAll('[data-main-tab]').forEach(button => {
           button.onclick = () => {
             state.activeTab = button.getAttribute('data-main-tab');
@@ -1198,6 +1248,7 @@
         }
       } catch (error) { /* storage blocked */ }
       render();
+      window.SportlabWellness.startScheduler(diaryCtx);
       void loadAccount();
     })();
   </script>

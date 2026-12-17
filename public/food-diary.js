@@ -116,6 +116,12 @@
     const total = sumEntries(entries);
     const remaining = goal.calories - total.kcal;
     const isToday = state.diaryDate === todayISO();
+    const previous = state.diary[shiftDate(state.diaryDate, -1)] || [];
+    const copyHtml = !entries.length && previous.length ? `
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-cyan-400/30 bg-cyan-400/5 px-4 py-3">
+        <p class="text-sm text-slate-200">Eat the same as the day before? Copy ${previous.length} ${previous.length === 1 ? 'food' : 'foods'} (${fmtInt(sumEntries(previous).kcal)} kcal) in one tap.</p>
+        <button type="button" data-diary-copy class="rounded-xl border border-cyan-400/40 px-3 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-400/10">Copy previous day</button>
+      </div>` : '';
 
     const mealsHtml = MEALS.map(meal => {
       const items = entries.filter(entry => entry.meal === meal);
@@ -179,6 +185,7 @@
           </div>
         </div>
       </section>
+      ${copyHtml}
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">${mealsHtml}</div>`;
   }
 
@@ -592,6 +599,15 @@
       button.onclick = () => {
         const step = Number(button.getAttribute('data-diary-day'));
         state.diaryDate = step === 0 ? todayISO() : shiftDate(state.diaryDate, step);
+        ctx.save();
+        ctx.render();
+      };
+    });
+    document.querySelectorAll('[data-diary-copy]').forEach(button => {
+      button.onclick = () => {
+        const previous = state.diary[shiftDate(state.diaryDate, -1)] || [];
+        state.diary[state.diaryDate] = previous.map((entry, i) => ({ ...entry, id: `e-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}` }));
+        ctx.track('food_logged');
         ctx.save();
         ctx.render();
       };
