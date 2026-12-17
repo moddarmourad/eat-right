@@ -2,6 +2,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sportlab — Train, Fuel, Track</title>
+  <meta name="description" content="Build workouts for home or gym, plan meals from your ingredients, estimate calories and macros, and track your progress.">
+  <meta name="theme-color" content="#020617">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Sportlab">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E%3Crect width=&#39;32&#39; height=&#39;32&#39; rx=&#39;8&#39; fill=&#39;%2322d3ee&#39;/%3E%3Cpath d=&#39;M5 17h4.5l2.8-6.5 4.2 11 3.2-6.5H27&#39; fill=&#39;none&#39; stroke=&#39;%23020617&#39; stroke-width=&#39;2.6&#39; stroke-linecap=&#39;round&#39; stroke-linejoin=&#39;round&#39;/%3E%3C/svg%3E">
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script>
@@ -1059,4 +1067,11 @@
   </script>
 
 
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(error => console.warn('Sportlab offline support is unavailable.', error));
+      });
+    }
+  </script>
 </body></html>

@@ -1,0 +1,26 @@
+{
+  "id": "/index.html",
+  "name": "Sportlab — Train, Fuel, Track",
+  "short_name": "Sportlab",
+  "description": "Build workouts for home or gym, plan meals from your ingredients, estimate calories and macros, and track your progress.",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["health", "fitness", "lifestyle"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/screenshots/phone-workouts.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Build a workout for home or gym" },
+    { "src": "/screenshots/phone-food.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Calories, macros and meal ideas" },
+    { "src": "/screenshots/desktop-workouts.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Sportlab on desktop" }
+  ]
+}
