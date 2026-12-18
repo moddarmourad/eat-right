@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  async rewrites() {
+    // Serve the Sportlab app at the root URL directly, so link previews and
+    // slow connections never see the old placeholder page.
+    return { beforeFiles: [{ source: "/", destination: "/index.html" }], afterFiles: [], fallback: [] };
+  },
   async headers() {
     return [
       {
