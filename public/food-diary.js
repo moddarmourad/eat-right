@@ -304,7 +304,7 @@
             <span class="block truncate text-sm font-semibold text-slate-100">${esc(food.name)}</span>
             <span class="block truncate text-xs text-slate-400">${food.brand ? `${esc(food.brand)} · ` : ''}${serving ? `${esc(serving.label)} = ${fmtInt(servingKcal)} kcal · ` : ''}100 g = ${fmtInt(p.kcal)} kcal</span>
           </span>
-          <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wider ${(SOURCE_TAG[food.source] || ['', 'text-slate-400'])[1]}">${esc((SOURCE_TAG[food.source] || [food.source || ''])[0])}</span>
+          <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wider ${sourceTag(food)[1]}">${esc(sourceTag(food)[0])}</span>
         </button>
       </li>`;
   }
@@ -373,6 +373,12 @@
     Community: ['Community', 'text-amber-300'],
     Custom: ['Yours', 'text-amber-300']
   };
+
+  // Branded rows from Sportlab are typical label values, not recipe averages.
+  function sourceTag(food) {
+    if (food.source === 'Sportlab' && food.brand) return ['Typical', 'text-cyan-300'];
+    return SOURCE_TAG[food.source] || [food.source || '', 'text-slate-400'];
+  }
 
   let zxingLoading = null;
   function loadZxing() {

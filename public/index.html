@@ -545,22 +545,31 @@
       function renderNutritionTab() {
         const inputs = state.macroInputs || {};
         const macros = state.macroInputs ? calculateDailyMacros(state.macroInputs) : null;
-        const recipe = state.generatedMeal;
+        const isMember = ownedDisciplines.size > 0;
+        const recipe = isMember ? state.generatedMeal : null;
+        const memberLock = inPlayApp
+          ? `<div class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 text-sm text-slate-200">🔒 Members only. Sign in with an account that has an unlocked discipline to use the meal generator.</div>`
+          : `<div class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 space-y-3">
+              <p class="text-sm text-slate-200">🔒 <span class="font-semibold text-white">Members only.</span> Unlock any discipline (AED 120, one-time) and the meal generator is included.</p>
+              <button type="button" data-meal-unlock class="rounded-xl bg-cyan-400 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">${accountSession ? 'See disciplines to unlock' : 'Sign in to unlock'}</button>
+            </div>`;
         return `
           <div class="space-y-5">
             ${window.SportlabDiary.render(diaryCtx)}
             ${window.SportlabWellness.renderWater(diaryCtx)}
             <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
               <div>
-                <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Meal generator</p>
+                <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Meal generator${isMember ? '' : ' · Members'}</p>
                 <h2 class="font-display text-2xl font-bold text-white mt-1">Make a meal from your ingredients</h2>
                 <p class="text-sm text-slate-400 mt-1">Enter any ingredients you have, separated by commas. The generator accepts foods beyond a fixed recipe list.</p>
               </div>
+              ${isMember ? `
               <form id="meal-form" class="space-y-3">
                 <label class="block text-sm font-medium text-slate-200" for="meal-ingredients">Your ingredients</label>
                 <textarea id="meal-ingredients" name="ingredients" rows="3" required maxlength="1000" placeholder="For example: chicken, rice, spinach, garlic, lemon" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-400">${esc(recipe ? recipe.ingredients.join(', ') : '')}</textarea>
                 <button type="submit" class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Generate my meal</button>
               </form>
+              ` : memberLock}
               ${state.feedback ? `<p role="status" class="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-cyan-300">${esc(state.feedback)}</p>` : ''}
               ${recipe ? `
                 <article class="rounded-xl border border-cyan-400/30 bg-slate-950 p-4 space-y-3">
@@ -930,9 +939,23 @@
           };
         });
 
+        const mealUnlock = document.querySelector('[data-meal-unlock]');
+        if (mealUnlock) mealUnlock.onclick = () => {
+          if (!accountSession) {
+            accountMessage = 'Sign in or create an account, then unlock any discipline to use the meal generator.';
+            state.activeTab = 'profile';
+          } else {
+            state.activeTab = 'workouts';
+            state.feedback = 'Pick a discipline below and tap Unlock. The meal generator is included.';
+          }
+          save();
+          render();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
         const mealForm = document.getElementById('meal-form');
         if (mealForm) mealForm.onsubmit = event => {
           event.preventDefault();
+          if (!ownedDisciplines.size) return;
           const recipe = generateMeal(mealForm.elements.ingredients.value);
           if (!recipe) {
             state.feedback = 'Enter at least one ingredient to generate a meal.';

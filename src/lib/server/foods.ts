@@ -173,6 +173,8 @@ interface OffProduct {
   code?: string;
   product_name?: string;
   product_name_en?: string;
+  product_name_ar?: string;
+  product_name_fr?: string;
   generic_name?: string;
   brands?: string | string[];
   nutriments?: Record<string, unknown>;
@@ -182,7 +184,7 @@ interface OffProduct {
   unique_scans_n?: number;
 }
 
-const OFF_FIELDS = "code,product_name,product_name_en,generic_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,unique_scans_n";
+const OFF_FIELDS = "code,product_name,product_name_en,product_name_ar,product_name_fr,generic_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,unique_scans_n";
 
 // How many people scanned each product: popular products tend to have checked, complete labels.
 const popularity = new Map<string, number>();
@@ -194,7 +196,7 @@ function offBrand(brands: OffProduct["brands"]): string {
 }
 
 function offToFood(p: OffProduct): Food | null {
-  const name = (p.product_name_en || p.product_name || p.generic_name || "").trim();
+  const name = (p.product_name_en || p.product_name || p.product_name_fr || p.product_name_ar || p.generic_name || "").trim();
   if (!p.code || !name) return null;
   const n = p.nutriments ?? {};
   const kj = num(n["energy-kj_100g"]) ?? num(n["energy_100g"]);
@@ -293,14 +295,7 @@ interface CustomRow {
   serving_label: string | null; serving_g: number | null;
 }
 
-async function communityFood(variants: string[]): Promise<Food | null> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
-  const list = variants.map((v) => `"${v}"`).join(",");
-  const rows = await supabaseAdminRequest<CustomRow[]>(
-    `sportlab_custom_foods?select=barcode,name,brand,kcal,protein,carbs,fat,serving_label,serving_g&barcode=in.(${list})&limit=1`
-  );
-  const row = rows[0];
-  if (!row) return null;
+function communityRowToFood(row: CustomRow): Food {
   return {
     id: `community:${row.barcode}`,
     name: row.name,
@@ -309,6 +304,27 @@ async function communityFood(variants: string[]): Promise<Food | null> {
     per100g: roundNutrients({ kcal: Number(row.kcal), protein: Number(row.protein), carbs: Number(row.carbs), fat: Number(row.fat), fiber: null, sugar: null }),
     servings: row.serving_g ? [{ label: row.serving_label || "1 serving", grams: Number(row.serving_g) }] : [],
   };
+}
+
+/** Products typed in by Sportlab users, found by words in their name or brand. */
+async function searchCommunity(words: string[]): Promise<Food[]> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return [];
+  const safe = words.map((w) => w.replace(/[^a-z0-9\u0600-\u06ff]/gi, "")).filter((w) => w.length >= 2).slice(0, 4);
+  if (!safe.length) return [];
+  const filter = safe.map((w) => `or(name.ilike.*${w}*,brand.ilike.*${w}*)`).join(",");
+  const rows = await supabaseAdminRequest<CustomRow[]>(
+    `sportlab_custom_foods?select=barcode,name,brand,kcal,protein,carbs,fat,serving_label,serving_g&and=(${encodeURIComponent(filter)})&limit=15`
+  );
+  return rows.map(communityRowToFood);
+}
+
+async function communityFood(variants: string[]): Promise<Food | null> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
+  const list = variants.map((v) => `"${v}"`).join(",");
+  const rows = await supabaseAdminRequest<CustomRow[]>(
+    `sportlab_custom_foods?select=barcode,name,brand,kcal,protein,carbs,fat,serving_label,serving_g&barcode=in.(${list})&limit=1`
+  );
+  return rows[0] ? communityRowToFood(rows[0]) : null;
 }
 
 /** Open Food Facts first (any barcode form), then USDA branded foods, then products added by Sportlab users. */
@@ -392,17 +408,31 @@ export async function searchFoods(rawQuery: string): Promise<Food[]> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
 
-  const [usda, off] = await Promise.allSettled([searchUsda(query), searchOpenFoodFacts(query)]);
+  const words = key.split(" ").filter(Boolean);
+  const [usda, off, community] = await Promise.allSettled([
+    searchUsda(query),
+    searchOpenFoodFacts(query),
+    searchCommunity(words),
+  ]);
   const basics = matchBasics(query);
   const all = [
+    ...(community.status === "fulfilled" ? community.value : []),
     ...(usda.status === "fulfilled" ? usda.value : []),
     ...(off.status === "fulfilled" ? off.value : []),
   ];
   if (usda.status === "rejected") console.error("USDA food search error.", usda.reason);
   if (off.status === "rejected") console.error("Open Food Facts search error.", off.reason);
+  if (community.status === "rejected") console.error("Community food search error.", community.reason);
+
+  // Few hits for a brand + product search (often local brands typed differently on labels):
+  // search the longest words on their own too and let the ranking sort it out.
+  if (words.length > 1 && all.length + basics.length < 8) {
+    const extra = [...new Set(words)].filter((w) => w.length >= 3).sort((a, b) => b.length - a.length).slice(0, 2);
+    const more = await Promise.allSettled(extra.map(searchOpenFoodFacts));
+    for (const r of more) if (r.status === "fulfilled") all.push(...r.value);
+  }
 
   const seen = new Set<string>();
-  const words = key.split(" ").filter(Boolean);
   const results = all
     .filter((f) => {
       const k = `${f.name.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").trim()}|${f.per100g.kcal}|${f.per100g.protein}`;

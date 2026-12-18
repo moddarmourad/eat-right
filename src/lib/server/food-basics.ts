@@ -161,14 +161,89 @@ export const FOOD_BASICS: Array<Food & { aliases: string[] }> = ROWS.map(
   })
 );
 
+/**
+ * Popular UAE / GCC brands that the open databases cover poorly. Values are typical per 100 g
+ * (or 100 ml) from the products' usual labels: recipes change, so they are shown as typical
+ * values (source "Sportlab") and a scanned barcode with label data always wins.
+ * Each entry: [brand, brand search words, product, kcal, protein, carbs, fat, servings, aliases].
+ */
+type BrandRow = [string, string[], string, number, number, number, number, [string, number][], string[]];
+
+const ALMARAI = ["almarai", "al marai", "المراعي"];
+const RAWABI = ["rawabi", "الروابي"];
+const AL_AIN = ["al ain", "alain", "العين"];
+const TIFFANY = ["tiffany", "تيفاني"];
+const AL_ISLAMI = ["al islami", "islami", "الاسلامي", "الإسلامي"];
+const BATEEL = ["bateel", "بتيل"];
+const MODERN = ["modern bakery", "مودرن"];
+
+const BRAND_ROWS: BrandRow[] = [
+  ["Almarai", ALMARAI, "Fresh milk, full fat", 63, 3.2, 4.8, 3.5, [["1 cup (250 ml)", 250]], ["milk", "حليب"]],
+  ["Almarai", ALMARAI, "Fresh milk, low fat", 46, 3.3, 4.9, 1.5, [["1 cup (250 ml)", 250]], ["milk", "low fat", "حليب"]],
+  ["Almarai", ALMARAI, "Laban, full fat", 60, 3.1, 4.5, 3.3, [["1 cup (250 ml)", 250]], ["laban", "لبن"]],
+  ["Almarai", ALMARAI, "Laban, low fat", 42, 3.2, 4.6, 1.2, [["1 cup (250 ml)", 250]], ["laban", "low fat", "لبن"]],
+  ["Almarai", ALMARAI, "Zabadi yoghurt, full fat", 66, 3.3, 4.6, 3.8, [["1 cup (170 g)", 170]], ["yogurt", "yoghurt", "zabadi", "زبادي"]],
+  ["Almarai", ALMARAI, "Orange juice, no added sugar", 45, 0.6, 10.5, 0, [["1 bottle (200 ml)", 200]], ["juice", "orange", "عصير", "برتقال"]],
+  ["Almarai", ALMARAI, "Mixed fruit juice", 50, 0.3, 12.2, 0, [["1 bottle (200 ml)", 200]], ["juice", "mixed fruit", "cocktail", "عصير", "كوكتيل"]],
+  ["7 Days", ["7 days", "7days", "seven days", "سفن دايز"], "Croissant, chocolate filled", 430, 6.5, 47, 24, [["1 croissant", 60]], ["croissant", "كرواسون"]],
+  ["Al Rawabi", RAWABI, "Fresh milk, full fat", 62, 3.1, 4.7, 3.4, [["1 cup (250 ml)", 250]], ["milk", "حليب"]],
+  ["Al Rawabi", RAWABI, "Laban, full fat", 58, 3.1, 4.5, 3, [["1 cup (250 ml)", 250]], ["laban", "لبن"]],
+  ["Al Ain Farms", AL_AIN, "Fresh milk, full fat", 62, 3.1, 4.7, 3.4, [["1 cup (250 ml)", 250]], ["milk", "حليب"]],
+  ["Al Ain Farms", [...AL_AIN, "camel"], "Camel milk", 58, 3.3, 4.5, 3, [["1 cup (250 ml)", 250]], ["camel milk", "milk", "حليب ابل", "حليب نوق"]],
+  ["Al Ain", AL_AIN, "Drinking water", 0, 0, 0, 0, [["1 bottle (500 ml)", 500]], ["water", "مياه", "ماء"]],
+  ["Masafi", ["masafi", "مسافي"], "Drinking water", 0, 0, 0, 0, [["1 bottle (500 ml)", 500]], ["water", "مياه", "ماء"]],
+  ["Masafi", ["masafi", "مسافي"], "Orange juice", 45, 0.6, 10.5, 0, [["1 bottle (200 ml)", 200]], ["juice", "orange", "عصير", "برتقال"]],
+  ["Mai Dubai", ["mai dubai", "maidubai", "ماي دبي"], "Drinking water", 0, 0, 0, 0, [["1 bottle (500 ml)", 500]], ["water", "مياه", "ماء"]],
+  ["Lacnor", ["lacnor", "لاكنور"], "Orange juice", 46, 0.5, 11, 0, [["1 pack (180 ml)", 180]], ["juice", "orange", "عصير", "برتقال"]],
+  ["Lacnor", ["lacnor", "لاكنور"], "Long life milk, full cream", 61, 3, 4.6, 3.4, [["1 pack (180 ml)", 180]], ["milk", "حليب"]],
+  ["Rani", ["rani", "راني"], "Float orange juice drink", 50, 0, 12.3, 0.1, [["1 can (240 ml)", 240]], ["juice", "float", "orange", "عصير"]],
+  ["Barakat", ["barakat", "بركات"], "Fresh orange juice", 45, 0.7, 10.4, 0.2, [["1 bottle (330 ml)", 330]], ["juice", "orange", "عصير", "برتقال"]],
+  ["Oman", ["oman chips", "chips oman", "عمان", "شيبس عمان"], "Chips, chili flavour", 520, 6.5, 52, 31, [["1 small bag (15 g)", 15], ["1 large bag (60 g)", 60]], ["chips", "crisps", "chili", "شيبس"]],
+  ["Krambals", ["krambals", "كرمبلز", "كرامبلز"], "Corn sticks, cheese", 520, 6, 60, 28, [["1 bag (21 g)", 21]], ["chips", "corn", "snack", "cheese", "شيبس"]],
+  ["Pofak", ["pofak", "pofk", "بفك", "پفک"], "Cheese puffs", 540, 6, 55, 33, [["1 bag (30 g)", 30]], ["chips", "puffs", "cheese", "snack", "شيبس"]],
+  ["Hunter's", ["hunter", "هنترز"], "Gourmet potato chips", 525, 6, 52, 33, [["1 bag (40 g)", 40]], ["chips", "crisps", "potato", "hunters", "شيبس"]],
+  ["Tiffany", TIFFANY, "Break wafer bar, chocolate", 520, 6, 61, 28, [["1 bar (22 g)", 22]], ["break", "wafer", "chocolate", "شوكولاتة", "بريك"]],
+  ["Tiffany", TIFFANY, "Digestive biscuits", 480, 7, 65, 21, [["2 biscuits", 30]], ["digestive", "biscuit", "biscuits", "بسكويت"]],
+  ["Tiffany", TIFFANY, "Cream biscuits", 490, 5.5, 68, 22, [["2 biscuits", 25]], ["cream", "biscuit", "biscuits", "بسكويت"]],
+  ["Patchi", ["patchi", "باتشي"], "Milk chocolate", 550, 7, 53, 34, [["1 piece", 10]], ["chocolate", "شوكولاتة"]],
+  ["Bateel", BATEEL, "Dates, plain", 282, 2.5, 75, 0.4, [["1 date", 12]], ["dates", "تمر"]],
+  ["Bateel", BATEEL, "Gourmet date with almond", 390, 5, 62, 13, [["1 piece", 15]], ["dates", "stuffed", "almond", "تمر محشي"]],
+  ["Al Islami", AL_ISLAMI, "Chicken samosa", 250, 9, 28, 11, [["1 piece", 25]], ["samosa", "سمبوسة"]],
+  ["Al Islami", AL_ISLAMI, "Chicken nuggets", 255, 13, 17, 15, [["5 pieces", 90]], ["nuggets", "chicken", "ناجتس"]],
+  ["Al Islami", AL_ISLAMI, "Beef burger patty", 260, 16, 4, 20, [["1 patty", 56]], ["burger", "beef", "برجر"]],
+  ["Modern Bakery", MODERN, "White sliced bread", 265, 8.5, 50, 3.3, [["1 slice", 28]], ["bread", "white", "خبز"]],
+  ["Modern Bakery", MODERN, "Arabic bread", 275, 9, 55, 1.3, [["1 loaf", 60]], ["bread", "arabic", "khubz", "خبز عربي"]],
+];
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** Branded products only appear when the search names the brand, so "milk" still shows plain milk first. */
+const BRANDED: Array<Food & { aliases: string[]; brandWords: string[] }> = BRAND_ROWS.map(
+  ([brand, brandWords, name, kcal, protein, carbs, fat, servings, aliases]) => ({
+    id: `brand:${slug(brand)}-${slug(name)}`,
+    name,
+    brand,
+    source: "Sportlab",
+    per100g: { kcal, protein, carbs, fat, fiber: null, sugar: null },
+    servings: servings.map(([label, grams]) => ({ label, grams })),
+    aliases: aliases.map((a) => a.toLowerCase()),
+    brandWords: brandWords.map((b) => b.toLowerCase()),
+  })
+);
+
 /** Basics whose name or aliases match every word of the query. */
 export function matchBasics(query: string): Food[] {
   const q = query.toLowerCase().trim();
   const words = q.split(/\s+/).filter(Boolean);
-  return FOOD_BASICS.filter((food) => {
+  const branded = BRANDED.filter((food) => {
+    if (!food.brandWords.some((b) => q.includes(b))) return false;
+    const haystack = [food.brand.toLowerCase(), food.name.toLowerCase(), ...food.brandWords, ...food.aliases].join(" | ");
+    return words.every((w) => haystack.includes(w));
+  });
+  return [...branded, ...FOOD_BASICS.filter((food) => {
     const haystack = [food.name.toLowerCase(), ...food.aliases].join(" | ");
     return food.aliases.includes(q) || words.every((w) => haystack.includes(w));
-  }).map((food) => ({
+  })].map((food) => ({
     id: food.id,
     name: food.name,
     brand: food.brand,

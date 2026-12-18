@@ -448,6 +448,77 @@
     } catch (error) { /* sound is optional */ }
   }
 
+  // Boxing-gym bell: a struck metal bell is a few out-of-tune partials that ring out slowly.
+  function bell(strikes = 1) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      player.audio = player.audio || new AudioCtx();
+      const ac = player.audio;
+      for (let k = 0; k < strikes; k += 1) {
+        const t = ac.currentTime + k * 0.32;
+        [[1, 0.5, 1.6], [2.76, 0.25, 1.1], [5.4, 0.12, 0.6], [8.93, 0.06, 0.35]].forEach(([ratio, level, decay]) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = 560 * ratio;
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.exponentialRampToValueAtTime(level, t + 0.004);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+          osc.connect(gain).connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + decay + 0.05);
+        });
+      }
+    } catch (error) { /* sound is optional */ }
+  }
+
+  /* Work / rest intervals for the main blocks. "auto" picks by sport and level: fight sports get
+     real rounds, conditioning gets 40/20-style intervals, lifting keeps one block for sets. */
+  const INTERVAL_KEY = 'sportlab-interval';
+  const INTERVAL_CHOICES = { auto: 'Auto', '40-20': '40 s / 20 s', '30-30': '30 s / 30 s', '45-15': '45 s / 15 s', '60-30': '1:00 / 0:30', '120-60': '2:00 / 1:00', '180-60': '3:00 / 1:00', off: 'No intervals' };
+
+  function autoInterval(workout) {
+    const lvl = { Beginner: 0, Intermediate: 1, Advanced: 2 }[workout.level] ?? 0;
+    const sport = String(workout.sport || '');
+    if (/box|muay|kick|mma/i.test(sport)) return [[120, 60], [180, 60], [180, 60]][lvl];
+    if (/bjj|wrestl|jiu|grappl/i.test(sport)) return [[120, 60], [180, 60], [300, 60]][lvl];
+    if (/weight|lift|strength|power/i.test(sport)) return null;
+    return [[30, 30], [40, 20], [45, 15]][lvl];
+  }
+
+  function intervalFor(workout) {
+    let choice = 'auto';
+    try { choice = localStorage.getItem(INTERVAL_KEY) || 'auto'; } catch (error) { /* private mode */ }
+    if (!INTERVAL_CHOICES[choice]) choice = 'auto';
+    if (choice === 'off') return { choice, pattern: null };
+    if (choice === 'auto') return { choice, pattern: autoInterval(workout) };
+    return { choice, pattern: choice.split('-').map(Number) };
+  }
+
+  const isIntervalBlock = section => !/warm|cool|amrap|emom/i.test(section.title || '');
+
+  function buildPhases(section, pattern) {
+    if (!pattern || !isIntervalBlock(section)) return [{ kind: 'block', seconds: section.seconds }];
+    const [work, rest] = pattern;
+    const rounds = Math.max(1, Math.round((section.seconds + rest) / (work + rest)));
+    const phases = [];
+    for (let r = 1; r <= rounds; r += 1) {
+      phases.push({ kind: 'work', round: r, rounds, seconds: work });
+      if (r < rounds) phases.push({ kind: 'rest', round: r, rounds, seconds: rest });
+    }
+    return phases;
+  }
+
+  function loadSection(index) {
+    player.index = index;
+    player.phases = buildPhases(player.sections[index], player.interval.pattern);
+    player.phase = 0;
+    player.left = player.phases[0].seconds;
+  }
+
+  const fmtClock = secs => `${Math.floor(secs / 60)}:${pad(secs % 60)}`;
+
   async function keepAwake(on) {
     try {
       if (on && 'wakeLock' in navigator && !player.lock) player.lock = await navigator.wakeLock.request('screen');
@@ -459,7 +530,8 @@
     if (!workout || !Array.isArray(workout.sections) || !workout.sections.length) return;
     closeSession();
     const sections = workout.sections.map(section => ({ ...section, seconds: Math.max(30, Math.round(num(section.minutes) * 60) || 60) }));
-    player = { ctx, workout, sections, index: 0, left: sections[0].seconds, running: true, timer: null, startedAt: Date.now(), lastFocus: document.activeElement };
+    player = { ctx, workout, sections, index: 0, phases: [], phase: 0, left: 0, interval: intervalFor(workout), running: true, timer: null, startedAt: Date.now(), lastFocus: document.activeElement };
+    loadSection(0);
     const el = document.createElement('div');
     el.id = 'session-player';
     el.className = 'fixed inset-0 z-50 sl-session';
@@ -486,13 +558,22 @@
       player.left -= 1;
       if (player.left <= 3 && player.left > 0) beep(740, 0.1);
       if (player.left <= 0) {
-        beep(990, 0.35);
-        if (player.index < player.sections.length - 1) {
-          player.index += 1;
-          player.left = player.sections[player.index].seconds;
+        const ended = player.phases[player.phase];
+        if (player.phase < player.phases.length - 1) {
+          player.phase += 1;
+          player.left = player.phases[player.phase].seconds;
+          // Bell three times when a round ends, once when the next round starts.
+          if (ended.kind === 'work') bell(3); else bell(1);
+          if (navigator.vibrate) navigator.vibrate(ended.kind === 'work' ? [200, 100, 200] : 200);
+          paintSession();
+        } else if (player.index < player.sections.length - 1) {
+          if (ended.kind === 'work') bell(3); else beep(990, 0.35);
+          loadSection(player.index + 1);
+          if (player.phases[0].kind === 'work') setTimeout(() => player && bell(1), 1100);
           if (navigator.vibrate) navigator.vibrate(200);
           paintSession();
         } else {
+          if (ended.kind === 'work') bell(3); else beep(990, 0.35);
           finishSession();
           return;
         }
@@ -504,12 +585,12 @@
   function updateClock() {
     const clock = document.getElementById('sl-clock');
     if (!clock || !player) return;
-    const section = player.sections[player.index];
-    clock.textContent = `${Math.floor(player.left / 60)}:${pad(player.left % 60)}`;
+    const phase = player.phases[player.phase];
+    clock.textContent = fmtClock(player.left);
     const ring = document.getElementById('sl-clock-arc');
     if (ring) {
       const c = 2 * Math.PI * 92;
-      ring.setAttribute('stroke-dasharray', `${(c * (player.left / section.seconds)).toFixed(1)} ${c.toFixed(1)}`);
+      ring.setAttribute('stroke-dasharray', `${(c * (player.left / phase.seconds)).toFixed(1)} ${c.toFixed(1)}`);
     }
   }
 
@@ -526,7 +607,16 @@
     const esc = player.ctx.esc;
     const section = player.sections[player.index];
     const next = player.sections[player.index + 1];
+    const phase = player.phases[player.phase];
+    const resting = phase.kind === 'rest';
     const c = 2 * Math.PI * 92;
+    const phaseLabel = phase.kind === 'block' ? '' : resting
+      ? `<p class="text-center text-sm font-bold uppercase tracking-[0.2em] text-amber-300">Rest · round ${phase.round + 1} next</p>`
+      : `<p class="text-center text-sm font-bold uppercase tracking-[0.2em] text-cyan-300">Round ${phase.round} of ${phase.rounds} · Work</p>`;
+    const blockSeconds = phases => phases.reduce((sum, ph) => sum + ph.seconds, 0);
+    const upNext = player.phase < player.phases.length - 1
+      ? (resting ? `Next: round ${phase.round + 1} · ${fmtClock(player.phases[player.phase + 1].seconds)} work` : `Next: rest · ${fmtClock(player.phases[player.phase + 1].seconds)}`)
+      : next ? `Next: ${esc(next.title)} · ${Math.round(blockSeconds(buildPhases(next, player.interval.pattern)) / 60)} min` : 'Last block — finish strong';
     el.innerHTML = `
       <div class="h-full overflow-y-auto">
         <div class="mx-auto flex min-h-full max-w-xl flex-col px-5 py-6">
@@ -543,13 +633,14 @@
           <div class="relative mx-auto my-6 w-56 h-56">
             <svg viewBox="0 0 200 200" class="w-full h-full" aria-hidden="true">
               <circle cx="100" cy="100" r="92" fill="none" stroke="rgba(148,163,184,.15)" stroke-width="8"/>
-              <circle id="sl-clock-arc" cx="100" cy="100" r="92" fill="none" stroke="#22d3ee" stroke-width="8" stroke-linecap="round" transform="rotate(-90 100 100)" stroke-dasharray="${c} ${c}" class="sl-clock-arc"/>
+              <circle id="sl-clock-arc" cx="100" cy="100" r="92" fill="none" stroke="${resting ? '#fbbf24' : '#22d3ee'}" stroke-width="8" stroke-linecap="round" transform="rotate(-90 100 100)" stroke-dasharray="${c} ${c}" class="sl-clock-arc"/>
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center">
               <span id="sl-clock" class="font-display text-6xl font-bold text-white tabular-nums" aria-live="off"></span>
-              <span class="text-xs text-slate-400">${player.running ? 'remaining' : 'paused'}</span>
+              <span class="text-xs text-slate-400">${!player.running ? 'paused' : resting ? 'rest' : 'remaining'}</span>
             </div>
           </div>
+          ${phaseLabel}
           <h2 class="font-display text-3xl font-bold text-white text-center">${esc(section.title)}</h2>
           ${section.note ? `<p class="mt-1 text-center text-sm text-slate-400">${esc(section.note)}</p>` : ''}
           <ul class="mt-5 space-y-2">
@@ -561,7 +652,16 @@
               </li>`).join('')}
           </ul>
           <div class="sl-controls sticky bottom-0 mt-auto pt-8 pb-2">
-            <p class="mb-3 text-center text-xs text-slate-400">${next ? `Next: ${esc(next.title)} · ${Math.round(next.seconds / 60)} min` : 'Last block — finish strong'}</p>
+            <p class="mb-3 text-center text-xs text-slate-400">${upNext}</p>
+            <label class="mb-3 flex items-center justify-center gap-2 text-xs text-slate-400">Intervals
+              <select data-session-interval class="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-100">
+                ${Object.entries(INTERVAL_CHOICES).map(([key, label]) => {
+                  const auto = key === 'auto' ? autoInterval(player.workout) : null;
+                  const text = key === 'auto' ? `Auto (${auto ? `${fmtClock(auto[0])} / ${fmtClock(auto[1])}` : 'sets'})` : label;
+                  return `<option value="${key}" ${player.interval.choice === key ? 'selected' : ''}>${text}</option>`;
+                }).join('')}
+              </select>
+            </label>
             <div class="flex items-center justify-center gap-4">
             <button type="button" data-session="prev" ${player.index === 0 ? 'disabled' : ''} aria-label="Previous block" class="w-14 h-14 rounded-full border border-slate-700 bg-slate-900 text-xl text-slate-200 disabled:opacity-30">⏮</button>
             <button type="button" data-session="play" aria-label="${player.running ? 'Pause' : 'Resume'}" class="w-20 h-20 rounded-full bg-cyan-400 text-3xl font-bold text-slate-950">${player.running ? '❚❚' : '▶'}</button>
@@ -575,15 +675,21 @@
         const action = button.getAttribute('data-session');
         if (action === 'close') return closeSession();
         if (action === 'play') return togglePlay();
-        if (action === 'prev' && player.index > 0) player.index -= 1;
+        if (action === 'prev') loadSection(Math.max(0, player.index - 1));
         if (action === 'next') {
           if (player.index >= player.sections.length - 1) return finishSession();
-          player.index += 1;
+          loadSection(player.index + 1);
         }
-        player.left = player.sections[player.index].seconds;
         paintSession();
       };
     });
+    const intervalSelect = el.querySelector('[data-session-interval]');
+    if (intervalSelect) intervalSelect.onchange = () => {
+      try { localStorage.setItem(INTERVAL_KEY, intervalSelect.value); } catch (error) { /* private mode */ }
+      player.interval = intervalFor(player.workout);
+      loadSection(player.index);
+      paintSession();
+    };
     updateClock();
     const play = el.querySelector('[data-session="play"]');
     if (play) play.focus({ preventScroll: true });
