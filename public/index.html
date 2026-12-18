@@ -1255,7 +1255,7 @@
         const checkout = activeCheckout;
         if (!checkout || checkoutVerifying) return;
         checkoutVerifying = true;
-        state.feedback = 'Payment received. Waiting for Ziina to confirm it securely…';
+        state.feedback = 'Checking your payment with Ziina…';
         render();
         try {
           for (let attempt = 0; attempt < 5; attempt++) {
