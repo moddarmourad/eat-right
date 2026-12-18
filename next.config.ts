@@ -1,6 +1,8 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
+const GUIDE_PAGES = ["boxing-workouts", "muay-thai-workouts", "mma-workouts", "round-timer", "calorie-tracker-uae", "ar"];
+
 const nextConfig: NextConfig = {
   /* config options here */
   webpack(config) {
@@ -12,11 +14,16 @@ const nextConfig: NextConfig = {
   async rewrites() {
     // Serve the Sportlab app at the root URL directly, so link previews and
     // slow connections never see the old placeholder page.
-    return { beforeFiles: [{ source: "/", destination: "/index.html" }], afterFiles: [], fallback: [] };
+    // Landing pages for search live in public/guides and are served at clean URLs.
+    const guides = GUIDE_PAGES.map((slug) => ({ source: `/${slug}`, destination: `/guides/${slug}.html` }));
+    return { beforeFiles: [{ source: "/", destination: "/index.html" }, ...guides], afterFiles: [], fallback: [] };
   },
   async redirects() {
     // Old links (and installed apps) that open /index.html land on the clean root URL.
-    return [{ source: "/index.html", destination: "/", permanent: false }];
+    return [
+      { source: "/index.html", destination: "/", permanent: false },
+      { source: "/guides/:slug.html", destination: "/:slug", permanent: true },
+    ];
   },
   async headers() {
     return [
