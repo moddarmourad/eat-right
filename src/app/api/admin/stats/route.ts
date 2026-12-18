@@ -9,7 +9,8 @@ interface PurchaseRow {
   id: string; user_id: string; discipline: string; amount: number; currency_code: string;
   status: string; created_at: string; paid_at: string | null;
 }
-interface EntitlementRow { user_id: string; discipline: string; granted_at: string }
+interface EntitlementRow { user_id: string; discipline: string; granted_at: string; expires_at: string | null }
+interface PlanRow { user_id: string; plan: { month?: string; sport?: string; days?: unknown[]; done?: Record<string, unknown> } | null; updated_at: string }
 interface EventRow { day: string; event: string; platform: string; total: number }
 
 function daysAgo(n: number): string {
@@ -25,12 +26,24 @@ export async function GET(request: Request) {
   }
   try {
     const since = daysAgo(59);
-    const [accounts, purchases, entitlements, events] = await Promise.all([
+    const [accounts, purchases, entitlements, events, plans] = await Promise.all([
       supabaseAdminRequest<AccountRow[]>("sportlab_accounts?select=user_id,email,full_name,phone,created_at,last_seen_at&order=created_at.desc&limit=5000"),
       supabaseAdminRequest<PurchaseRow[]>("sportlab_discipline_purchases?select=id,user_id,discipline,amount,currency_code,status,created_at,paid_at&order=created_at.desc&limit=5000"),
-      supabaseAdminRequest<EntitlementRow[]>("sportlab_discipline_entitlements?select=user_id,discipline,granted_at&limit=10000"),
+      supabaseAdminRequest<EntitlementRow[]>("sportlab_discipline_entitlements?select=user_id,discipline,granted_at,expires_at&limit=10000"),
       supabaseAdminRequest<EventRow[]>(`sportlab_events_daily?select=day,event,platform,total&day=gte.${since}&limit=10000`),
+      supabaseAdminRequest<PlanRow[]>("sportlab_plans?select=user_id,plan,updated_at&limit=5000"),
     ]);
+    const now = Date.now();
+    const membershipsByUser = new Map<string, { discipline: string; expiresAt: string | null; active: boolean }[]>();
+    for (const e of entitlements) {
+      const active = !e.expires_at || Date.parse(e.expires_at) > now;
+      membershipsByUser.set(e.user_id, [...(membershipsByUser.get(e.user_id) ?? []), { discipline: e.discipline, expiresAt: e.expires_at, active }]);
+    }
+    const planByUser = new Map(plans.map((p) => {
+      const plan = p.plan ?? {};
+      const done = plan.done && typeof plan.done === "object" ? Object.keys(plan.done).length : 0;
+      return [p.user_id, { month: plan.month ?? "", sport: plan.sport ?? "", daysPerWeek: Array.isArray(plan.days) ? plan.days.length : 0, done }];
+    }));
 
     const emailById = new Map(accounts.map((a) => [a.user_id, a.email]));
     const completed = purchases.filter((p) => p.status === "completed");
@@ -47,8 +60,11 @@ export async function GET(request: Request) {
 
     const unlocksByUser = new Map<string, string[]>();
     for (const e of entitlements) {
-      unlocksByUser.set(e.user_id, [...(unlocksByUser.get(e.user_id) ?? []), e.discipline]);
+      if (!e.expires_at || Date.parse(e.expires_at) > now) {
+        unlocksByUser.set(e.user_id, [...(unlocksByUser.get(e.user_id) ?? []), e.discipline]);
+      }
     }
+    const week = 7 * 86400000;
 
     const signupsByDay: Record<string, number> = {};
     for (const a of accounts) {
@@ -79,6 +95,10 @@ export async function GET(request: Request) {
           pendingPurchases: purchases.filter((p) => p.status === "pending").length,
           failedPurchases: purchases.filter((p) => p.status === "failed" || p.status === "canceled").length,
           appOpensToday: events.filter((e) => e.day === today && e.event === "app_open").reduce((s, e) => s + e.total, 0),
+          payingMembers: unlocksByUser.size,
+          expiringSoon: entitlements.filter((e) => e.expires_at && Date.parse(e.expires_at) > now && Date.parse(e.expires_at) - now <= week).length,
+          missingPhone: accounts.filter((a) => !a.phone).length,
+          plans: plans.length,
         },
         byDiscipline,
         signupsByDay,
@@ -93,8 +113,11 @@ export async function GET(request: Request) {
           createdAt: a.created_at,
           lastSeenAt: a.last_seen_at,
           unlocked: unlocksByUser.get(a.user_id) ?? [],
+          memberships: membershipsByUser.get(a.user_id) ?? [],
+          plan: planByUser.get(a.user_id) ?? null,
         })),
         purchases: purchases.slice(0, 500).map((p) => ({
+          userId: p.user_id,
           email: emailById.get(p.user_id) ?? "Unknown account",
           discipline: p.discipline,
           amountAed: p.amount / 100,
