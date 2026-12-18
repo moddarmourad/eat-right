@@ -707,7 +707,7 @@
           ? `<div class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 text-sm text-slate-200">🔒 Members only. Sign in with an account that has an unlocked discipline to use the meal generator.</div>`
           : `<div class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 space-y-3">
               <p class="text-sm text-slate-200">🔒 <span class="font-semibold text-white">Members only.</span> Unlock any discipline (AED 50 / month) and the meal generator is included while it's active.</p>
-              <button type="button" data-meal-unlock class="rounded-xl bg-cyan-400 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">${accountSession ? 'See disciplines to unlock' : 'Sign in to unlock'}</button>
+              <button type="button" data-meal-unlock class="rounded-xl bg-cyan-400 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Unlock a discipline</button>
             </div>`;
         return `
           <div class="space-y-5">
@@ -1215,16 +1215,16 @@
 
         const mealUnlock = document.querySelector('[data-meal-unlock]');
         if (mealUnlock) mealUnlock.onclick = () => {
-          if (!accountSession) {
-            accountMessage = 'Sign in or create an account, then unlock any discipline to use the meal generator.';
-            state.activeTab = 'profile';
-          } else {
-            state.activeTab = 'workouts';
-            state.feedback = 'Pick a discipline below and tap Unlock. The meal generator is included.';
-          }
+          // Any membership includes the meal generator: show a paid discipline with its Unlock button.
+          if (!paidDisciplines.has(state.workoutForm.sport)) state.workoutForm.sport = 'Boxing';
+          state.activeTab = 'workouts';
+          state.feedback = 'Unlock any discipline to use the meal generator. It is included in every membership.';
           save();
           render();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          requestAnimationFrame(() => {
+            const target = document.querySelector('[data-buy-discipline]') || document.getElementById('workout-builder');
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
         };
         const mealForm = document.getElementById('meal-form');
         if (mealForm) mealForm.onsubmit = event => {
@@ -1441,7 +1441,33 @@
           .map(m => [m.discipline, { expiresAt: m.expiresAt, active: m.active === true }]));
       }
 
-      async function loadAccount() {
+      // Unlock tapped while signed out: remember it and go to payment right after sign-in.
+      const PENDING_UNLOCK_KEY = 'sl-pending-unlock';
+      function rememberUnlock(discipline) {
+        try { localStorage.setItem(PENDING_UNLOCK_KEY, JSON.stringify({ discipline, at: Date.now() })); } catch (e) { /* private mode */ }
+      }
+      function resumePendingUnlock() {
+        let pending = null;
+        try {
+          pending = JSON.parse(localStorage.getItem(PENDING_UNLOCK_KEY) || 'null');
+          localStorage.removeItem(PENDING_UNLOCK_KEY);
+        } catch (e) { pending = null; }
+        if (!pending || !accountSession || Date.now() - Number(pending.at || 0) > 60 * 60 * 1000) return;
+        if (!paidDisciplines.has(pending.discipline) || ownedDisciplines.has(pending.discipline)) return;
+        state.workoutForm.sport = pending.discipline;
+        state.activeTab = 'workouts';
+        save();
+        render();
+        void startDisciplineCheckout(pending.discipline);
+      }
+
+      let accountLoading = null;
+      function loadAccount() {
+        if (!accountLoading) accountLoading = loadAccountNow().finally(() => { accountLoading = null; });
+        return accountLoading;
+      }
+
+      async function loadAccountNow() {
         try {
           const response = await fetch('/api/auth', { cache: 'no-store' });
           const result = await readApiResponse(response);
@@ -1449,13 +1475,14 @@
           accountSession = result.user;
           if (accountSession) { await loadEntitlements(); checkContactDetails(); void window.SportlabPlan.sync(diaryCtx); }
           else { ownedDisciplines = new Set(); memberships = new Map(); }
-          if (accountSession || !accountMessage.startsWith('Google sign-in')) accountMessage = '';
+          if (accountSession || !(accountMessage.startsWith('Google sign-in') || accountMessage.startsWith('Sign in to unlock'))) accountMessage = '';
         } catch (error) {
           accountMessage = error instanceof Error ? error.message : 'Account service is unavailable.';
         } finally {
           accountChecking = false;
           render();
         }
+        if (accountSession) resumePendingUnlock();
       }
 
       // Members give their name and phone once after signing in; the admin panel shows them.
@@ -1564,6 +1591,7 @@
           render();
           checkContactDetails();
           void window.SportlabPlan.sync(diaryCtx);
+          resumePendingUnlock();
         } catch (error) {
           accountMessage = error instanceof Error ? error.message : 'Account service is unavailable.';
           render();
@@ -1593,20 +1621,39 @@
 
       async function startDisciplineCheckout(discipline) {
         if (inPlayApp || !paidDisciplines.has(discipline)) return;
+        if (accountChecking || accountLoading) {
+          state.feedback = 'Checking your account…';
+          render();
+          await loadAccount();
+        }
         if (!accountSession) {
-          accountMessage = 'Sign in or create an account before unlocking a discipline.';
+          rememberUnlock(discipline);
+          accountMessage = `Sign in to unlock ${discipline}. You will go straight to payment after signing in.`;
+          state.feedback = '';
           state.activeTab = 'profile';
           save();
           render();
+          requestAnimationFrame(() => {
+            const target = document.querySelector('.sl-google') || document.getElementById('account-form');
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
           return;
         }
-        state.feedback = '';
+        state.feedback = 'Opening secure checkout…';
+        render();
+        const requestCheckout = () => fetch('/api/create-discipline-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ discipline })
+        });
         try {
-          const response = await fetch('/api/create-discipline-payment', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ discipline })
-          });
+          let response = await requestCheckout();
+          if (response.status === 401) {
+            // The sign-in token expires after an hour; refresh it and try once more.
+            await loadAccount();
+            if (!accountSession) { await startDisciplineCheckout(discipline); return; }
+            response = await requestCheckout();
+          }
           const result = await readApiResponse(response);
           if (!response.ok) throw new Error(result.error || 'Could not start secure checkout.');
           if (typeof result.checkoutUrl !== 'string' || !result.checkoutUrl.startsWith('https://pay.ziina.com/')) {
