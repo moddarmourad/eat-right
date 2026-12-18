@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     }
 
     const intent = await getZiinaPaymentIntent(intentId);
-    if (intent.id !== intentId || intent.amount !== 12000 || intent.currency_code !== "AED") {
+    if (intent.id !== intentId || intent.amount !== purchase.amount || intent.currency_code !== "AED") {
       console.error("Ziina payment details did not match the stored discipline purchase.");
       return Response.json({ error: "Payment details could not be verified." }, { status: 409 });
     }

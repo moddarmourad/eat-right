@@ -264,6 +264,17 @@
       let accountMode = 'login';
       let accountMessage = '';
       let ownedDisciplines = new Set();
+      // Monthly access: discipline -> { expiresAt, active }. AED 50 buys 30 days; members renew by paying again.
+      let memberships = new Map();
+      const RENEW_WINDOW_DAYS = 7;
+      const daysLeft = sport => {
+        const m = memberships.get(sport);
+        return m && m.expiresAt ? Math.max(0, Math.ceil((Date.parse(m.expiresAt) - Date.now()) / 86400000)) : 0;
+      };
+      const expiryDate = sport => {
+        const m = memberships.get(sport);
+        return m && m.expiresAt ? new Date(m.expiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+      };
       let activeCheckout = null;
       const PENDING_CHECKOUT_KEY = 'sportlab-pending-checkout';
       let checkoutVerifying = false;
@@ -281,7 +292,7 @@
           return launchedFromPlayApp;
         }
       })();
-      const lockedLabel = inPlayApp ? ' · Locked' : ' · AED 120 one-time';
+      const lockedLabel = inPlayApp ? ' · Locked' : ' · AED 50 / month';
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         state = Object.assign({}, defaultState, raw ? JSON.parse(raw) : {});
@@ -550,7 +561,7 @@
         const memberLock = inPlayApp
           ? `<div class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 text-sm text-slate-200">🔒 Members only. Sign in with an account that has an unlocked discipline to use the meal generator.</div>`
           : `<div class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 space-y-3">
-              <p class="text-sm text-slate-200">🔒 <span class="font-semibold text-white">Members only.</span> Unlock any discipline (AED 120, one-time) and the meal generator is included.</p>
+              <p class="text-sm text-slate-200">🔒 <span class="font-semibold text-white">Members only.</span> Unlock any discipline (AED 50 / month) and the meal generator is included while it's active.</p>
               <button type="button" data-meal-unlock class="rounded-xl bg-cyan-400 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">${accountSession ? 'See disciplines to unlock' : 'Sign in to unlock'}</button>
             </div>`;
         return `
@@ -666,6 +677,14 @@
         const isPaid = paidDisciplines.has(selectedSport);
         const isOwned = ownedDisciplines.has(selectedSport);
         const needsCheckout = isPaid && !isOwned;
+        const wasMember = memberships.has(selectedSport);
+        const left = daysLeft(selectedSport);
+        const canRenew = isOwned && !inPlayApp && left <= RENEW_WINDOW_DAYS;
+        const paidNote = isOwned
+          ? `Active until ${esc(expiryDate(selectedSport))} · ${left} day${left === 1 ? '' : 's'} left.${canRenew ? ' Renew now to add 30 more days.' : inPlayApp ? '' : ` You can renew in the last ${RENEW_WINDOW_DAYS} days.`}`
+          : inPlayApp ? 'This discipline is not active on your account. Weightlifting and HIIT are free to use.'
+          : wasMember ? `Your month ended on ${esc(expiryDate(selectedSport))}. Pay AED 50 to continue for another 30 days.`
+          : 'AED 50 per month, paid securely with Ziina. Each payment gives 30 days of access; pay again to continue. No automatic charges.';
         const workouts = state.workouts;
         return `
           <div class="space-y-5">
@@ -701,7 +720,7 @@
               <form id="workout-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label class="text-xs text-slate-400">Discipline
                   <select name="sport" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
-                    ${workoutDisciplines.map(sport => `<option value="${esc(sport)}" ${selectedSport === sport ? 'selected' : ''}>${esc(sport)}${paidDisciplines.has(sport) ? (ownedDisciplines.has(sport) ? ' · Unlocked' : lockedLabel) : ' · Free'}</option>`).join('')}
+                    ${workoutDisciplines.map(sport => `<option value="${esc(sport)}" ${selectedSport === sport ? 'selected' : ''}>${esc(sport)}${paidDisciplines.has(sport) ? (ownedDisciplines.has(sport) ? ' · Active' : memberships.has(sport) && !inPlayApp ? ' · Expired, renew' : lockedLabel) : ' · Free'}</option>`).join('')}
                   </select>
                 </label>
                 <label class="text-xs text-slate-400">Training location
@@ -729,14 +748,15 @@
                 </div>
                 ${isPaid ? `
                   <div class="sm:col-span-2 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
-                    <p class="font-semibold ${isOwned ? 'text-cyan-200' : 'text-amber-200'}">${esc(selectedSport)}${isOwned ? ' · Unlocked' : lockedLabel}</p>
-                    <p class="mt-1 text-sm text-slate-300">${isOwned ? 'This discipline is unlocked on your account.' : inPlayApp ? 'This discipline is not unlocked on your account. Weightlifting and HIIT are free to use.' : 'Sign in to your account, then pay securely on this page. The unlock is saved to your account after Ziina confirms payment.'}</p>
+                    <p class="font-semibold ${isOwned ? 'text-cyan-200' : 'text-amber-200'}">${esc(selectedSport)}${isOwned ? ' · Active' : wasMember && !inPlayApp ? ' · Expired' : lockedLabel}</p>
+                    <p class="mt-1 text-sm text-slate-300">${paidNote}</p>
+                    ${canRenew ? `<button type="button" data-buy-discipline="${esc(selectedSport)}" class="mt-3 rounded-xl border border-cyan-400/50 px-4 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10">Renew ${esc(selectedSport)} · AED 50 (+30 days)</button>` : ''}
                   </div>
                 ` : ''}
                 ${needsCheckout && inPlayApp
                   ? '<button type="button" disabled class="sm:col-span-2 rounded-xl border border-slate-700 px-5 py-2.5 text-sm font-semibold text-slate-400 cursor-not-allowed">Locked on this account</button>'
                   : needsCheckout
-                  ? `<button type="button" data-buy-discipline="${esc(selectedSport)}" class="sm:col-span-2 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Unlock ${esc(selectedSport)} · AED 120</button>`
+                  ? `<button type="button" data-buy-discipline="${esc(selectedSport)}" class="sm:col-span-2 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">${wasMember ? 'Renew' : 'Unlock'} ${esc(selectedSport)} · AED 50 / month</button>`
                   : '<button type="submit" class="sm:col-span-2 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Generate &amp; save workout</button>'}
               </form>
               ${state.feedback ? `<p role="status" class="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-cyan-300">${esc(state.feedback)}</p>` : ''}
@@ -847,7 +867,7 @@
               ${accountMessage && accountMode !== 'newpassword' ? `<p role="status" class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 px-4 py-3 text-sm text-cyan-100">${esc(accountMessage)}</p>` : ''}
               <div class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 text-sm text-slate-200">
                 Signed in as <span class="font-semibold text-white">${esc(accountSession.email)}</span>.
-                ${ownedDisciplines.size ? `Your unlocked disciplines: ${Array.from(ownedDisciplines).map(esc).join(', ')}.` : 'No paid disciplines unlocked yet.'}
+                ${memberships.size ? `Your memberships: ${Array.from(memberships.keys()).map(sport => `${esc(sport)} (${ownedDisciplines.has(sport) ? `active until ${esc(expiryDate(sport))}` : `ended ${esc(expiryDate(sport))}`})`).join(', ')}.` : 'No paid disciplines active yet.'}
               </div>
               <div role="note" class="rounded-xl border border-slate-700 bg-slate-950 p-4 text-sm text-slate-300">
                 Paid unlocks are linked to your account. Workout and progress logs are still stored on this device.
@@ -1162,6 +1182,9 @@
           throw new Error(result.error || 'Could not load your unlocked disciplines.');
         }
         ownedDisciplines = new Set(result.disciplines);
+        memberships = new Map((Array.isArray(result.memberships) ? result.memberships : [])
+          .filter(m => m && paidDisciplines.has(m.discipline))
+          .map(m => [m.discipline, { expiresAt: m.expiresAt, active: m.active === true }]));
       }
 
       async function loadAccount() {
@@ -1171,7 +1194,7 @@
           if (!response.ok) throw new Error(result.error || 'Account service is unavailable.');
           accountSession = result.user;
           if (accountSession) await loadEntitlements();
-          else ownedDisciplines = new Set();
+          else { ownedDisciplines = new Set(); memberships = new Map(); }
           if (accountSession || !accountMessage.startsWith('Google sign-in')) accountMessage = '';
         } catch (error) {
           accountMessage = error instanceof Error ? error.message : 'Account service is unavailable.';
@@ -1232,6 +1255,7 @@
           if (!response.ok) throw new Error(result.error || 'Could not sign out.');
           accountSession = null;
           ownedDisciplines = new Set();
+          memberships = new Map();
           activeCheckout = null;
           accountMessage = '';
           render();
@@ -1295,7 +1319,7 @@
               ownedDisciplines.add(checkout.discipline);
               activeCheckout = null;
               try { localStorage.removeItem(PENDING_CHECKOUT_KEY); } catch (storageError) { /* ignore */ }
-              state.feedback = `${checkout.discipline} is now unlocked on your account.`;
+              state.feedback = `${checkout.discipline} is active for 30 days on your account.`;
               render();
               await loadEntitlements();
               render();

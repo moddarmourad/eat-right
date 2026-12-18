@@ -1,7 +1,9 @@
 import {
   createPendingPurchase,
-  getUserEntitlements,
+  getUserMemberships,
   isPaidDiscipline,
+  MONTHLY_PRICE_FILS,
+  RENEW_WINDOW_DAYS,
 } from "@/lib/server/purchases";
 import {
   getAuthenticatedUser,
@@ -34,9 +36,13 @@ export async function POST(request: Request) {
     if (!user) {
       return Response.json({ error: "Sign in before starting checkout." }, { status: 401 });
     }
-    const owned = await getUserEntitlements(user.id);
-    if (owned.includes(body.discipline)) {
-      return Response.json({ error: "This discipline is already unlocked." }, { status: 409 });
+    // Renewing is allowed in the last days of a month; earlier it would only stack up months.
+    const current = (await getUserMemberships(user.id)).find((m) => m.discipline === body.discipline);
+    if (current?.active && current.expiresAt && Date.parse(current.expiresAt) - Date.now() > RENEW_WINDOW_DAYS * 86400000) {
+      return Response.json(
+        { error: `${body.discipline} is active until ${new Date(current.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dubai" })}. You can renew in the last ${RENEW_WINDOW_DAYS} days.` },
+        { status: 409 }
+      );
     }
 
     const origin = getRequestOrigin(request);
@@ -47,9 +53,9 @@ export async function POST(request: Request) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        amount: 12000,
+        amount: MONTHLY_PRICE_FILS,
         currency_code: "AED",
-        message: `Sportlab — ${body.discipline} lifetime access`,
+        message: `Sportlab — ${body.discipline} monthly access (30 days)`,
         success_url: `${origin}/index.html?payment=success`,
         cancel_url: `${origin}/index.html?payment=cancel`,
       }),

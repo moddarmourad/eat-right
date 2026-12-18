@@ -10,6 +10,10 @@ export const paidDisciplines = [
   "Hyrox",
 ] as const;
 
+/** AED 50 (in fils) buys 30 days of one discipline. Ziina has no subscriptions, so members renew by paying again. */
+export const MONTHLY_PRICE_FILS = 5000;
+export const RENEW_WINDOW_DAYS = 7;
+
 export type PaidDiscipline = (typeof paidDisciplines)[number];
 
 export function isPaidDiscipline(value: unknown): value is PaidDiscipline {
@@ -29,21 +33,33 @@ interface Purchase {
   status: "pending" | "completed" | "failed" | "canceled";
 }
 
-interface Entitlement {
+export interface Membership {
   discipline: PaidDiscipline;
+  expiresAt: string | null;
+  active: boolean;
 }
 
-export async function getUserEntitlements(
-  userId: string
-): Promise<PaidDiscipline[]> {
+/** Every discipline the user has ever paid for, with whether its 30 days are still running. */
+export async function getUserMemberships(userId: string): Promise<Membership[]> {
   const query = new URLSearchParams({
-    select: "discipline",
+    select: "discipline,expires_at",
     user_id: `eq.${userId}`,
   });
-  const rows = await supabaseAdminRequest<Entitlement[]>(
+  const rows = await supabaseAdminRequest<{ discipline: PaidDiscipline; expires_at: string | null }[]>(
     `sportlab_discipline_entitlements?${query}`
   );
-  return rows.map((row) => row.discipline);
+  const now = Date.now();
+  return rows.map((row) => ({
+    discipline: row.discipline,
+    expiresAt: row.expires_at,
+    // Access without an expiry never existed for monthly plans; treat it as expired.
+    active: row.expires_at != null && Date.parse(row.expires_at) > now,
+  }));
+}
+
+/** Disciplines with access right now. */
+export async function getUserEntitlements(userId: string): Promise<PaidDiscipline[]> {
+  return (await getUserMemberships(userId)).filter((m) => m.active).map((m) => m.discipline);
 }
 
 export async function createPendingPurchase(input: {
@@ -60,7 +76,7 @@ export async function createPendingPurchase(input: {
         user_id: input.userId,
         ziina_intent_id: input.intentId,
         discipline: input.discipline,
-        amount: 12000,
+        amount: MONTHLY_PRICE_FILS,
         currency_code: "AED",
         status: "pending",
       }),
@@ -105,21 +121,13 @@ export async function setPurchaseStatus(
   );
 }
 
+/**
+ * Marks the purchase paid and adds 30 days of access, in one database step that runs once per
+ * purchase: the Ziina webhook and the in-app check can both arrive without doubling the time.
+ */
 export async function grantEntitlement(purchase: Purchase): Promise<void> {
-  await setPurchaseStatus(purchase, "completed");
-  const query = new URLSearchParams({
-    on_conflict: "user_id,discipline",
+  await supabaseAdminRequest<unknown>("rpc/sportlab_grant_month", {
+    method: "POST",
+    body: JSON.stringify({ p_purchase: purchase.id }),
   });
-  await supabaseAdminRequest<void>(
-    `sportlab_discipline_entitlements?${query}`,
-    {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify({
-        user_id: purchase.user_id,
-        discipline: purchase.discipline,
-        purchase_id: purchase.id,
-      }),
-    }
-  );
 }
