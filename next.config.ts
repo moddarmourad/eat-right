@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
-const GUIDE_PAGES = ["boxing-workouts", "muay-thai-workouts", "mma-workouts", "round-timer", "calorie-tracker-uae", "ar"];
+const GUIDE_PAGES = ["boxing-workouts", "muay-thai-workouts", "mma-workouts", "round-timer", "calorie-tracker-uae"];
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/index.html", destination: "/", permanent: false },
       { source: "/guides/:slug.html", destination: "/:slug", permanent: true },
+      // The Arabic page was removed; send old links home.
+      { source: "/ar", destination: "/", permanent: true },
     ];
   },
   async headers() {
