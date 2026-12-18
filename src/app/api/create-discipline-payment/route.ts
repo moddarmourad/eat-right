@@ -65,24 +65,29 @@ export async function POST(request: Request) {
 
     const intent = (await response.json()) as {
       id?: unknown;
-      embedded_url?: unknown;
+      redirect_url?: unknown;
     };
-    if (typeof intent.id !== "string" || typeof intent.embedded_url !== "string") {
-      console.error("Ziina returned a payment intent without its required checkout fields.");
+    if (typeof intent.id !== "string" || !/^[A-Za-z0-9-]{8,64}$/.test(intent.id)) {
+      console.error("Ziina returned a payment intent without a valid id.");
       return Response.json({ error: "Ziina returned an invalid checkout response." }, { status: 502 });
     }
 
-    let embeddedUrl: URL;
+    // Send the buyer to Ziina's hosted payment page. Ziina's embedded checkout refuses to load
+    // inside this site, and its hosted page cannot be framed, so a full-page redirect is used.
+    let checkoutUrl: URL;
     try {
-      embeddedUrl = new URL(intent.embedded_url);
+      checkoutUrl = new URL(
+        typeof intent.redirect_url === "string" && intent.redirect_url
+          ? intent.redirect_url
+          : `https://pay.ziina.com/payment_intent/${encodeURIComponent(intent.id)}`
+      );
     } catch {
       return Response.json({ error: "Ziina returned an invalid checkout URL." }, { status: 502 });
     }
-    if (embeddedUrl.origin !== "https://pay.ziina.com") {
-      console.error("Ziina returned an unexpected embedded checkout origin.");
+    if (checkoutUrl.origin !== "https://pay.ziina.com") {
+      console.error("Ziina returned an unexpected checkout origin.");
       return Response.json({ error: "Ziina returned an invalid checkout URL." }, { status: 502 });
     }
-    embeddedUrl.searchParams.set("version", "latest");
 
     await createPendingPurchase({
       userId: user.id,
@@ -91,7 +96,7 @@ export async function POST(request: Request) {
     });
     return Response.json({
       intentId: intent.id,
-      embeddedUrl: embeddedUrl.toString(),
+      checkoutUrl: checkoutUrl.toString(),
     });
   } catch (error) {
     console.error("Could not create the Sportlab discipline payment.", error);

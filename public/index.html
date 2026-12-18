@@ -265,6 +265,7 @@
       let accountMessage = '';
       let ownedDisciplines = new Set();
       let activeCheckout = null;
+      const PENDING_CHECKOUT_KEY = 'sportlab-pending-checkout';
       let checkoutVerifying = false;
       // Inside the Google Play app (Trusted Web Activity) purchases are hidden, because
       // Play policy requires Google Play Billing for digital unlocks. Disciplines already
@@ -731,16 +732,15 @@
               </form>
               ${state.feedback ? `<p role="status" class="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-cyan-300">${esc(state.feedback)}</p>` : ''}
               ${activeCheckout && !inPlayApp ? `
-                <section class="rounded-xl border border-cyan-400/30 bg-slate-950 p-4" aria-label="Secure Ziina checkout">
-                  <div class="mb-3 flex items-center justify-between gap-3">
+                <section class="rounded-xl border border-cyan-400/30 bg-slate-950 p-4 space-y-3" aria-label="Ziina payment status">
+                  <div class="flex items-center justify-between gap-3">
                     <div>
-                      <h2 class="font-semibold text-white">Complete your secure payment</h2>
-                      <p class="text-xs text-slate-400">Card and supported digital wallets are handled by Ziina.</p>
+                      <h2 class="font-semibold text-white">${esc(activeCheckout.discipline)} payment</h2>
+                      <p class="text-xs text-slate-400">Paid on Ziina's secure page. We unlock it as soon as Ziina confirms.</p>
                     </div>
                     <button type="button" data-close-checkout class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-cyan-400">Close</button>
                   </div>
-                  <iframe id="ziina-checkout" src="${esc(activeCheckout.embeddedUrl)}" title="Ziina secure payment checkout" class="mx-auto block h-[820px] w-full max-w-[450px] rounded-lg border-0" allow="payment"></iframe>
-                  <button type="button" data-verify-payment ${checkoutVerifying ? 'disabled' : ''} class="mt-3 w-full rounded-xl border border-cyan-400/40 px-4 py-2.5 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10 disabled:cursor-wait disabled:opacity-60">${checkoutVerifying ? 'Verifying payment…' : "I've completed payment — verify unlock"}</button>
+                  <button type="button" data-verify-payment ${checkoutVerifying ? 'disabled' : ''} class="w-full rounded-xl border border-cyan-400/40 px-4 py-2.5 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10 disabled:cursor-wait disabled:opacity-60">${checkoutVerifying ? 'Checking payment…' : 'Check payment again'}</button>
                 </section>
               ` : ''}
             </section>
@@ -1236,12 +1236,15 @@
           });
           const result = await readApiResponse(response);
           if (!response.ok) throw new Error(result.error || 'Could not start secure checkout.');
-          activeCheckout = {
-            intentId: result.intentId,
-            discipline,
-            embeddedUrl: result.embeddedUrl
-          };
+          if (typeof result.checkoutUrl !== 'string' || !result.checkoutUrl.startsWith('https://pay.ziina.com/')) {
+            throw new Error('Ziina returned an invalid checkout page.');
+          }
+          try {
+            localStorage.setItem(PENDING_CHECKOUT_KEY, JSON.stringify({ intentId: result.intentId, discipline, at: Date.now() }));
+          } catch (storageError) { /* verification still works through the payment webhook */ }
+          state.feedback = 'Opening Ziina secure checkout…';
           render();
+          window.location.assign(result.checkoutUrl);
         } catch (error) {
           state.feedback = error instanceof Error ? error.message : 'Could not start secure checkout.';
           render();
@@ -1268,6 +1271,7 @@
             if (result.verified === true && result.discipline === checkout.discipline) {
               ownedDisciplines.add(checkout.discipline);
               activeCheckout = null;
+              try { localStorage.removeItem(PENDING_CHECKOUT_KEY); } catch (storageError) { /* ignore */ }
               state.feedback = `${checkout.discipline} is now unlocked on your account.`;
               render();
               await loadEntitlements();
@@ -1285,17 +1289,6 @@
         }
       }
 
-      window.addEventListener('message', event => {
-        const frame = document.getElementById('ziina-checkout');
-        if (!activeCheckout || event.origin !== 'https://pay.ziina.com' || event.source !== frame?.contentWindow) return;
-        const message = event.data;
-        const signals = typeof message === 'string'
-          ? [message]
-          : [message?.status, message?.type, message?.data?.status, message?.data?.event].filter(value => typeof value === 'string');
-        if (signals.some(value => /complete|success|paid|payment_intent\.status\.updated/i.test(value))) {
-          void verifyActiveCheckout();
-        }
-      });
 
       document.addEventListener('keydown', e => {
         if (e.ctrlKey && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
@@ -1322,6 +1315,20 @@
           if (problem) accountMessage = `Google sign-in: ${problem.slice(0, 200)}`;
           else if (done === 'reset') { accountMode = 'newpassword'; accountMessage = ''; }
           else if (done === 'confirmed') accountMessage = 'Email confirmed. You are signed in.';
+          window.history.replaceState(null, '', window.location.pathname);
+        } else if (authParams.has('payment')) {
+          let pending = null;
+          try { pending = JSON.parse(localStorage.getItem(PENDING_CHECKOUT_KEY) || 'null'); } catch (storageError) { pending = null; }
+          state.activeTab = 'workouts';
+          if (authParams.get('payment') === 'success' && pending && pending.intentId && paidDisciplines.has(pending.discipline)) {
+            activeCheckout = { intentId: pending.intentId, discipline: pending.discipline };
+            setTimeout(() => { void verifyActiveCheckout(); }, 0);
+          } else if (authParams.get('payment') === 'cancel') {
+            state.feedback = 'Payment cancelled. You have not been charged.';
+            try { localStorage.removeItem(PENDING_CHECKOUT_KEY); } catch (storageError) { /* ignore */ }
+          } else {
+            state.feedback = 'Payment received. Your discipline unlocks automatically once Ziina confirms it.';
+          }
           window.history.replaceState(null, '', window.location.pathname);
         } else if (window.SportlabFriends.hasPendingInvite()) {
           state.activeTab = 'progress';
