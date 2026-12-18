@@ -212,7 +212,7 @@
         </li>`;
     }).join('');
 
-    const link = `${window.location.origin}/index.html?friend=${encodeURIComponent(me.code)}`;
+    const link = `${window.location.origin}/?friend=${encodeURIComponent(me.code)}`;
     return `${head}
       ${notice ? `<p class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200" role="status">${esc(notice)}</p>` : ''}
       ${error ? `<p class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-200" role="alert">${esc(error)}</p>` : ''}

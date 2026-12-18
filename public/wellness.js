@@ -239,7 +239,7 @@
   async function notify(title, body, tag) {
     toast(`${title} — ${body}`);
     if (permissionState() !== 'granted') return;
-    const options = { body, tag, renotify: true, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', vibrate: [200, 100, 200], data: { url: '/index.html' } };
+    const options = { body, tag, renotify: true, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', vibrate: [200, 100, 200], data: { url: '/' } };
     try {
       const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
       if (reg) { await reg.showNotification(title, options); return; }

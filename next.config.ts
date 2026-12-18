@@ -14,6 +14,10 @@ const nextConfig: NextConfig = {
     // slow connections never see the old placeholder page.
     return { beforeFiles: [{ source: "/", destination: "/index.html" }], afterFiles: [], fallback: [] };
   },
+  async redirects() {
+    // Old links (and installed apps) that open /index.html land on the clean root URL.
+    return [{ source: "/index.html", destination: "/", permanent: false }];
+  },
   async headers() {
     return [
       {

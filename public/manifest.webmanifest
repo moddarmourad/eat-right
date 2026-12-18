@@ -3,7 +3,7 @@
   "name": "Sportlab — Train, Fuel, Track",
   "short_name": "Sportlab",
   "description": "Build workouts for home or gym, plan meals from your ingredients, estimate calories and macros, and track your progress.",
-  "start_url": "/index.html",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

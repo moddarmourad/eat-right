@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   try {
     url = getSupabaseAuthConfig().url;
   } catch {
-    return Response.redirect(`${origin}/index.html?auth_error=${encodeURIComponent("Sign-in is not configured yet.")}`, 303);
+    return Response.redirect(`${origin}/?auth_error=${encodeURIComponent("Sign-in is not configured yet.")}`, 303);
   }
   const pkce = newPkce(origin);
   const params = new URLSearchParams({

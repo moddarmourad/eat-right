@@ -4,9 +4,9 @@
  * - Static files (scripts, icons, styles, fonts): serve cached copy, refresh in the background.
  * - Account, payment and other /api/ calls are never cached.
  */
-const VERSION = 'sportlab-v10';
+const VERSION = 'sportlab-v11';
 const APP_SHELL = [
-  '/index.html',
+  '/',
   '/workout-generator.js',
   '/food-diary.js',
   '/wellness.js',
@@ -45,13 +45,13 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       fetch(request)
         .then(response => {
-          if (response.ok && sameOrigin && url.pathname === '/index.html') {
+          if (response.ok && sameOrigin && url.pathname === '/') {
             const copy = response.clone();
-            caches.open(VERSION).then(cache => cache.put('/index.html', copy));
+            caches.open(VERSION).then(cache => cache.put('/', copy));
           }
           return response;
         })
-        .catch(() => caches.match(request).then(hit => hit || caches.match('/index.html')))
+        .catch(() => caches.match(request).then(hit => hit || caches.match('/')))
     );
     return;
   }
@@ -74,7 +74,7 @@ self.addEventListener('fetch', event => {
 // Tapping a reminder notification opens (or focuses) Sportlab.
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const target = (event.notification.data && event.notification.data.url) || '/index.html';
+  const target = (event.notification.data && event.notification.data.url) || '/';
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
     const open = windows.find(client => new URL(client.url).origin === self.location.origin);
     if (open) return open.focus();

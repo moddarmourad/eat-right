@@ -56,8 +56,8 @@ export async function POST(request: Request) {
         amount: MONTHLY_PRICE_FILS,
         currency_code: "AED",
         message: `Sportlab — ${body.discipline} monthly access (30 days)`,
-        success_url: `${origin}/index.html?payment=success`,
-        cancel_url: `${origin}/index.html?payment=cancel`,
+        success_url: `${origin}/?payment=success`,
+        cancel_url: `${origin}/?payment=cancel`,
       }),
       cache: "no-store",
     });

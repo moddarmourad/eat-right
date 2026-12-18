@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   const back = (query: string) =>
     new Response(null, {
       status: 303,
-      headers: { Location: `${origin}/index.html?${query}`, "Set-Cookie": clearPkce, "Cache-Control": "no-store" },
+      headers: { Location: `${origin}/?${query}`, "Set-Cookie": clearPkce, "Cache-Control": "no-store" },
     });
 
   // Links for getsportlab.com arrive here first; send them on unchanged to finish there,
