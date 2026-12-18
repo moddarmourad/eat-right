@@ -596,6 +596,12 @@
     const el = document.getElementById('session-player');
     const minutes = Math.max(1, Math.round((Date.now() - player.startedAt) / 60000));
     const esc = player.ctx.esc;
+    const st = player.ctx.state;
+    const today = player.ctx.todayISO();
+    if (!st.sessionsDone || typeof st.sessionsDone !== 'object' || Array.isArray(st.sessionsDone)) st.sessionsDone = {};
+    st.sessionsDone[today] = num(st.sessionsDone[today]) + 1;
+    player.ctx.save();
+    player.ctx.track('session_finished');
     celebrate();
     if (el) {
       el.innerHTML = `
@@ -706,6 +712,6 @@
 
   window.SportlabWellness = {
     renderWater, bindWater, renderReminders, bindReminders, startScheduler,
-    renderAchievements, renderStoreBadges, bindSessions, toast, celebrate
+    renderAchievements, renderStoreBadges, bindSessions, toast, celebrate, waterGoal
   };
 })();

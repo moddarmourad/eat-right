@@ -11,6 +11,9 @@ export const trackedEvents = [
   "water_logged",
   "session_started",
   "reminders_set",
+  "session_finished",
+  "friend_added",
+  "leaderboard_viewed",
 ] as const;
 
 export type TrackedEvent = (typeof trackedEvents)[number];

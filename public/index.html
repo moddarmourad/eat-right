@@ -236,6 +236,7 @@
   <script src="/workout-generator.js"></script>
   <script src="/food-diary.js"></script>
   <script src="/wellness.js"></script>
+  <script src="/friends.js"></script>
   <script>
     (function () {
       const STORAGE_KEY = 'sportlab_allinone_v2';
@@ -358,6 +359,19 @@
         targets: () => (state.macroInputs ? calculateDailyMacros(state.macroInputs) : null),
         track: event => track(event),
         streak: () => calculateWorkoutStreak(),
+        get user() { return accountSession; },
+        get accountChecking() { return accountChecking; },
+        openAccount: () => {
+          state.activeTab = 'profile';
+          save();
+          render();
+          const form = document.getElementById('account-form');
+          if (form) {
+            form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const field = form.querySelector('input');
+            if (field) field.focus({ preventScroll: true });
+          }
+        },
         inPlayApp
       };
 
@@ -793,6 +807,7 @@
                 `).join('')}</div>
               </section>
             </div>
+            ${window.SportlabFriends.render(diaryCtx)}
             ${window.SportlabWellness.renderAchievements(diaryCtx)}
           </div>
         `;
@@ -895,6 +910,7 @@
         window.SportlabWellness.bindWater(diaryCtx);
         window.SportlabWellness.bindReminders(diaryCtx);
         window.SportlabWellness.bindSessions(diaryCtx);
+        window.SportlabFriends.bind(diaryCtx);
         document.querySelectorAll('[data-main-tab]').forEach(button => {
           button.onclick = () => {
             state.activeTab = button.getAttribute('data-main-tab');
@@ -1307,6 +1323,8 @@
           else if (done === 'reset') { accountMode = 'newpassword'; accountMessage = ''; }
           else if (done === 'confirmed') accountMessage = 'Email confirmed. You are signed in.';
           window.history.replaceState(null, '', window.location.pathname);
+        } else if (window.SportlabFriends.hasPendingInvite()) {
+          state.activeTab = 'progress';
         }
       } catch (error) { /* ignore malformed URLs */ }
       render();
