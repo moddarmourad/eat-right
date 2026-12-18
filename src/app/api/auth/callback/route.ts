@@ -5,7 +5,7 @@ import {
   type SupabaseSession,
 } from "@/lib/server/supabase";
 import { recordAccount } from "@/lib/server/tracking";
-import { PKCE_COOKIE } from "@/lib/server/pkce";
+import { AUTH_RELAY_HOSTS, PKCE_COOKIE } from "@/lib/server/pkce";
 
 function readCookie(request: Request, name: string): string | null {
   const match = (request.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(`${name}=`));
@@ -24,6 +24,18 @@ export async function GET(request: Request) {
       status: 303,
       headers: { Location: `${origin}/index.html?${query}`, "Set-Cookie": clearPkce, "Cache-Control": "no-store" },
     });
+
+  // Links for getsportlab.com arrive here first; send them on unchanged to finish there,
+  // where this browser's PKCE cookie lives. Only our own hosts are accepted.
+  const relay = url.searchParams.get("relay");
+  if (relay && AUTH_RELAY_HOSTS.includes(relay) && new URL(origin).host !== relay) {
+    const onward = new URLSearchParams(url.searchParams);
+    onward.delete("relay");
+    return new Response(null, {
+      status: 303,
+      headers: { Location: `https://${relay}/api/auth/callback?${onward}`, "Cache-Control": "no-store" },
+    });
+  }
 
   const providerError = url.searchParams.get("error_description") || url.searchParams.get("error");
   if (providerError) return back(`auth_error=${encodeURIComponent(providerError.slice(0, 200))}`);

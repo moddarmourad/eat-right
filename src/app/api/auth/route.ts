@@ -11,7 +11,7 @@ import {
   type SupabaseUser,
 } from "@/lib/server/supabase";
 import { recordAccount } from "@/lib/server/tracking";
-import { newPkce } from "@/lib/server/pkce";
+import { authCallbackUrl, newPkce } from "@/lib/server/pkce";
 import { getRequestOrigin } from "@/lib/server/supabase";
 
 function friendlyAuthError(message: string): string {
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
     const origin = getRequestOrigin(request);
     const pkce = newPkce(origin);
     try {
-      const redirect = encodeURIComponent(`${origin}/api/auth/callback?next=reset`);
+      const redirect = encodeURIComponent(authCallbackUrl(origin, "reset"));
       const response = await supabaseAuthRequest(`recover?redirect_to=${redirect}`, {
         method: "POST",
         body: JSON.stringify({ email: resetEmail, code_challenge: pkce.challenge, code_challenge_method: "s256" }),
@@ -173,7 +173,7 @@ export async function POST(request: Request) {
     const pkce = body.mode === "signup" ? newPkce(origin) : null;
     const path =
       body.mode === "signup"
-        ? `signup?redirect_to=${encodeURIComponent(`${origin}/api/auth/callback?next=confirm`)}`
+        ? `signup?redirect_to=${encodeURIComponent(authCallbackUrl(origin, "confirm"))}`
         : "token?grant_type=password";
     const authBody =
       body.mode === "signup"

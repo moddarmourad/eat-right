@@ -1,4 +1,4 @@
-import { newPkce } from "@/lib/server/pkce";
+import { authCallbackUrl, newPkce } from "@/lib/server/pkce";
 import { getRequestOrigin, getSupabaseAuthConfig } from "@/lib/server/supabase";
 
 // Starts "Sign in with Google": Supabase handles Google, then sends the user back to /api/auth/callback
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   const pkce = newPkce(origin);
   const params = new URLSearchParams({
     provider: "google",
-    redirect_to: `${origin}/api/auth/callback`,
+    redirect_to: authCallbackUrl(origin),
     code_challenge: pkce.challenge,
     code_challenge_method: "s256",
   });
