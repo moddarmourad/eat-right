@@ -21,6 +21,12 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Only getsportlab.com should appear in search results, not the vercel.app copies.
+        source: "/:path*",
+        has: [{ type: "host", value: ".*\\.vercel\\.app" }],
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
+      {
         source: "/sw.js",
         headers: [
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },

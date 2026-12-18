@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Eat Right — Daily Nutrition & Wellness",
-  description: "A simple, thoughtful way to track your daily nutrition, calorie targets, and build healthy habits.",
+  title: "Sportlab",
+  description: "Fight-ready workouts, guided rounds, food tracking and friends leaderboards.",
 };
 
 export default function RootLayout({
