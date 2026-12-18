@@ -5,7 +5,7 @@ const noStore = { "Cache-Control": "no-store" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Remove a client's Sportlab data: account record (name, phone), memberships, friends,
+ * Remove a client's Sportlab data: account record (name, phone), memberships, monthly plan, friends,
  * leaderboard scores and friend profile. Their login is shared with other apps and is not
  * touched, so they can sign in again later as a new member. Payment records are kept for
  * accounting.
@@ -30,6 +30,7 @@ export async function DELETE(request: Request) {
       del(`sportlab_friends?or=(user_id.eq.${id},friend_id.eq.${id})`),
       del(`sportlab_daily_scores?user_id=eq.${id}`),
       del(`sportlab_profiles?user_id=eq.${id}`),
+      del(`sportlab_plans?user_id=eq.${id}`),
     ]);
     await del(`sportlab_accounts?user_id=eq.${id}`);
     return Response.json({ ok: true }, { headers: noStore });

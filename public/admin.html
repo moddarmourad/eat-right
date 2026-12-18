@@ -365,7 +365,7 @@
         const client = data.accounts.find(a => a.userId === btn.getAttribute('data-remove'));
         if (!client) return;
         const label = client.name ? `${client.name} (${client.email})` : client.email;
-        if (!confirm(`Remove ${label}?\n\nThis deletes their Sportlab data: name, phone, active memberships, friends and leaderboard points. Payment records are kept. They can still sign in again later as a new member.`)) return;
+        if (!confirm(`Remove ${label}?\n\nThis deletes their Sportlab data: name, phone, active memberships, monthly plan, friends and leaderboard points. Payment records are kept. They can still sign in again later as a new member.`)) return;
         btn.disabled = true;
         $('remove-msg').textContent = '';
         try {

@@ -269,6 +269,67 @@
       el.addEventListener('click', hide);
       document.addEventListener('keydown', hide, { once: true });
       setTimeout(hide, reduce ? 1000 : 2400);
+
+      // Launch sound: a soft pop and a two-note chime, made in the browser (no file to download).
+      // Browsers only allow sound after a tap, so if it's blocked it plays on the first tap instead.
+      var played = false;
+      function chime() {
+        if (played) return;
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        var ac;
+        try { ac = new AC(); } catch (e) { return; }
+        function go() {
+          if (played || ac.state !== 'running') return false;
+          played = true;
+          var t = ac.currentTime + 0.02;
+          var out = ac.createGain();
+          out.gain.value = 0.22;
+          out.connect(ac.destination);
+          // Pop: a quick falling sine.
+          var pop = ac.createOscillator(), pg = ac.createGain();
+          pop.type = 'sine';
+          pop.frequency.setValueAtTime(620, t);
+          pop.frequency.exponentialRampToValueAtTime(170, t + 0.09);
+          pg.gain.setValueAtTime(0.0001, t);
+          pg.gain.exponentialRampToValueAtTime(1, t + 0.008);
+          pg.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+          pop.connect(pg).connect(out);
+          pop.start(t); pop.stop(t + 0.16);
+          // Chime: E6 then B6, bell-like with a soft overtone.
+          [[1318.5, 0.12], [1975.5, 0.24]].forEach(function (n) {
+            [1, 2.01].forEach(function (mult, i) {
+              var o = ac.createOscillator(), g = ac.createGain();
+              o.type = i ? 'sine' : 'triangle';
+              o.frequency.value = n[0] * mult;
+              var s = t + n[1], peak = i ? 0.18 : 0.6;
+              g.gain.setValueAtTime(0.0001, s);
+              g.gain.exponentialRampToValueAtTime(peak, s + 0.012);
+              g.gain.exponentialRampToValueAtTime(0.0001, s + 0.9);
+              o.connect(g).connect(out);
+              o.start(s); o.stop(s + 0.95);
+            });
+          });
+          setTimeout(function () { try { ac.close(); } catch (e) {} }, 1600);
+          return true;
+        }
+        if (ac.state === 'running') { go(); return; }
+        ac.resume().then(go, function () {});
+        var unlock = function () {
+          ac.resume().then(go, function () {});
+          window.removeEventListener('pointerdown', unlock, true);
+          window.removeEventListener('keydown', unlock, true);
+        };
+        window.addEventListener('pointerdown', unlock, true);
+        window.addEventListener('keydown', unlock, true);
+        // Only within the opening moments, so the chime never surprises someone mid-workout.
+        setTimeout(function () {
+          window.removeEventListener('pointerdown', unlock, true);
+          window.removeEventListener('keydown', unlock, true);
+          if (!played) { try { ac.close(); } catch (e) {} }
+        }, 4000);
+      }
+      try { if (localStorage.getItem('sl-launch-sound') !== 'off') chime(); } catch (e) { chime(); }
     })();
   </script>
   <div id="app" class="min-h-screen flex flex-col">
@@ -944,6 +1005,24 @@
         `;
       }
 
+      function launchSoundOn() {
+        try { return localStorage.getItem('sl-launch-sound') !== 'off'; } catch (error) { return true; }
+      }
+
+      function renderLaunchSound() {
+        const on = launchSoundOn();
+        return `
+          <section class="max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 flex items-center justify-between gap-4">
+            <div>
+              <h2 class="font-semibold text-white">Opening sound</h2>
+              <p class="text-sm text-slate-400">A short chime when Sportlab opens.</p>
+            </div>
+            <button type="button" data-launch-sound role="switch" aria-checked="${on}" aria-label="Opening sound" class="relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-cyan-400' : 'bg-slate-700'}">
+              <span class="absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-6' : 'left-1'}"></span>
+            </button>
+          </section>`;
+      }
+
       function renderProgressTab() {
         const weights = state.weights.filter(weight => Number.isFinite(Number(weight.kg)) && /^\d{4}-\d{2}-\d{2}$/.test(weight.date));
         const points = weights.map((weight, index) => {
@@ -993,6 +1072,7 @@
         return `
           <div class="space-y-5">
           ${window.SportlabWellness.renderReminders(diaryCtx)}
+          ${renderLaunchSound()}
           <section class="max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
             <div>
               <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Profile settings</p>
@@ -1136,6 +1216,11 @@
         window.SportlabWellness.bindReminders(diaryCtx);
         window.SportlabWellness.bindSessions(diaryCtx);
         window.SportlabPlan.bind(diaryCtx);
+        const launchSoundToggle = document.querySelector('[data-launch-sound]');
+        if (launchSoundToggle) launchSoundToggle.onclick = () => {
+          try { localStorage.setItem('sl-launch-sound', launchSoundOn() ? 'off' : 'on'); } catch (error) { /* private mode */ }
+          render();
+        };
         window.SportlabFriends.bind(diaryCtx);
         document.querySelectorAll('[data-main-tab]').forEach(button => {
           button.onclick = () => {
@@ -1396,7 +1481,7 @@
           const result = await readApiResponse(response);
           if (!response.ok) throw new Error(result.error || 'Account service is unavailable.');
           accountSession = result.user;
-          if (accountSession) { await loadEntitlements(); checkContactDetails(); }
+          if (accountSession) { await loadEntitlements(); checkContactDetails(); void window.SportlabPlan.sync(diaryCtx); }
           else { ownedDisciplines = new Set(); memberships = new Map(); }
           if (accountSession || !accountMessage.startsWith('Google sign-in')) accountMessage = '';
         } catch (error) {
@@ -1512,6 +1597,7 @@
           await loadEntitlements();
           render();
           checkContactDetails();
+          void window.SportlabPlan.sync(diaryCtx);
         } catch (error) {
           accountMessage = error instanceof Error ? error.message : 'Account service is unavailable.';
           render();

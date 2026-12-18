@@ -22,6 +22,7 @@
   ];
 
   let selectedDate = null;
+  let pushTimer = null;
   let setupDays = null;
   let editing = false;
 
@@ -129,9 +130,9 @@
     const current = monthKey(ctx.todayISO());
     if (state.plan.month === current || state.plan.month > current) return;
     if (!hasAccess(ctx, state.plan.sport)) return;
-    state.plan = Object.assign(newPlan(ctx, state.plan, current, `${current}-01`), { fresh: true });
+    state.plan = Object.assign(newPlan(ctx, state.plan, current, `${current}-01`), { fresh: true, owner: state.plan.owner });
     selectedDate = null;
-    ctx.save();
+    commit(ctx);
   }
 
   function defaultSelection(plan, dates, today) {
@@ -294,7 +295,7 @@
       state.plan = newPlan(ctx, Object.assign({}, f, { days }), monthKey(ctx.todayISO()), ctx.todayISO());
       setupDays = null; editing = false; selectedDate = null;
       ctx.track('plan_created');
-      ctx.save();
+      commit(ctx);
       ctx.render();
       const el = document.getElementById('monthly-plan');
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -316,7 +317,7 @@
         if (state.plan.done[iso]) delete state.plan.done[iso];
         else state.plan.done[iso] = true;
         delete state.plan.fresh;
-        ctx.save();
+        commit(ctx);
         ctx.render();
       };
     });
@@ -333,6 +334,75 @@
     });
   }
 
+  /* ---------------- Account sync ---------------- */
+
+  /** Record a change to the plan locally and send it to the member's account. */
+  function commit(ctx) {
+    const plan = ctx.state.plan;
+    if (plan) {
+      plan.updatedAt = new Date().toISOString();
+      if (ctx.user && ctx.user.id) plan.owner = ctx.user.id;
+    }
+    ctx.save();
+    push(ctx);
+  }
+
+  function push(ctx) {
+    if (!ctx.user) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => {
+      const plan = ctx.state.plan;
+      fetch('/api/plan', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: plan || null }),
+        keepalive: true
+      }).catch(() => { /* saved on this device; sent again with the next change or sign-in */ });
+    }, 600);
+  }
+
+  /**
+   * After sign-in: take the account's plan when it is newer, or upload this device's plan when the
+   * account has none or an older one. A plan made by a different account on this device is never
+   * uploaded to this one.
+   */
+  async function sync(ctx) {
+    const user = ctx.user;
+    if (!user || !user.id) return;
+    let server = null;
+    try {
+      const response = await fetch('/api/plan', { cache: 'no-store' });
+      if (!response.ok) return;
+      server = (await response.json()).plan || null;
+    } catch {
+      return;
+    }
+    if (!ctx.user || ctx.user.id !== user.id) return;
+    let local = validPlan(ctx.state.plan) ? ctx.state.plan : null;
+    if (local && local.owner && local.owner !== user.id) local = null;
+    const stamp = p => Date.parse((p && (p.updatedAt || p.createdAt)) || 0) || 0;
+    // A later month always wins (another device may already have made this month's plan).
+    const serverWins = server && (!local || server.month > local.month
+      || (server.month === local.month && stamp(server) >= stamp(local)));
+    if (serverWins) {
+      if (!local || stamp(server) !== stamp(local) || server.month !== local.month) {
+        ctx.state.plan = Object.assign(server, { owner: user.id });
+        selectedDate = null;
+        ctx.save();
+        ctx.render();
+      }
+    } else if (local) {
+      local.owner = user.id;
+      ctx.save();
+      push(ctx);
+    } else if (ctx.state.plan) {
+      // Another account's plan on a shared device: don't show it to this member.
+      ctx.state.plan = null;
+      ctx.save();
+      ctx.render();
+    }
+  }
+
   /** Called when a guided session finishes, so plan sessions tick themselves off. */
   function onSessionFinished(ctx, workout) {
     const plan = ctx.state.plan;
@@ -340,8 +410,8 @@
     const iso = workout.id.slice(5);
     if (monthKey(iso) !== plan.month) return;
     plan.done[iso] = true;
-    ctx.save();
+    commit(ctx);
   }
 
-  window.SportlabPlan = { render, bind, onSessionFinished, _test: { datesFor, sessionSettings, workoutFor, hash } };
+  window.SportlabPlan = { render, bind, onSessionFinished, sync, _test: { datesFor, sessionSettings, workoutFor, hash } };
 })();
