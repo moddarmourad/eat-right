@@ -708,6 +708,7 @@
     st.sessionsDone[today] = num(st.sessionsDone[today]) + 1;
     player.ctx.save();
     player.ctx.track('session_finished');
+    if (typeof player.ctx.onSessionFinished === 'function') player.ctx.onSessionFinished(player.workout);
     celebrate();
     if (el) {
       el.innerHTML = `

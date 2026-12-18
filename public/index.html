@@ -342,6 +342,7 @@
   </div>
 
   <script src="/workout-generator.js"></script>
+  <script src="/schedule.js"></script>
   <script src="/food-diary.js"></script>
   <script src="/wellness.js"></script>
   <script src="/friends.js"></script>
@@ -479,6 +480,9 @@
         targets: () => (state.macroInputs ? calculateDailyMacros(state.macroInputs) : null),
         track: event => track(event),
         streak: () => calculateWorkoutStreak(),
+        get paidDisciplines() { return paidDisciplines; },
+        get ownedDisciplines() { return ownedDisciplines; },
+        onSessionFinished: workout => window.SportlabPlan.onSessionFinished(diaryCtx, workout),
         get user() { return accountSession; },
         get accountChecking() { return accountChecking; },
         openAccount: () => {
@@ -914,6 +918,7 @@
                 </section>
               ` : ''}
             </section>
+            ${window.SportlabPlan.render(diaryCtx)}
             <section class="space-y-3">
               <div class="flex items-center justify-between gap-3">
                 <h2 class="text-lg font-bold text-white">Saved workouts</h2>
@@ -1130,6 +1135,7 @@
         window.SportlabWellness.bindWater(diaryCtx);
         window.SportlabWellness.bindReminders(diaryCtx);
         window.SportlabWellness.bindSessions(diaryCtx);
+        window.SportlabPlan.bind(diaryCtx);
         window.SportlabFriends.bind(diaryCtx);
         document.querySelectorAll('[data-main-tab]').forEach(button => {
           button.onclick = () => {
