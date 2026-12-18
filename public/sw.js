@@ -4,7 +4,7 @@
  * - Static files (scripts, icons, styles, fonts): serve cached copy, refresh in the background.
  * - Account, payment and other /api/ calls are never cached.
  */
-const VERSION = 'sportlab-v8';
+const VERSION = 'sportlab-v9';
 const APP_SHELL = [
   '/index.html',
   '/workout-generator.js',
@@ -37,6 +37,8 @@ self.addEventListener('fetch', event => {
   const sameOrigin = url.origin === self.location.origin;
 
   if (sameOrigin && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_next/'))) return;
+  // Video is streamed with range requests; let the browser handle it directly.
+  if (sameOrigin && url.pathname.startsWith('/media/')) return;
   if (!sameOrigin && !CACHEABLE_HOSTS.includes(url.hostname)) return;
 
   if (request.mode === 'navigate') {

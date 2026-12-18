@@ -723,23 +723,22 @@
         const workouts = state.workouts;
         return `
           <div class="space-y-5">
-            <section class="sl-hero relative isolate overflow-hidden rounded-3xl border border-cyan-400/20 bg-slate-950">
-              <video id="hero-video" class="sl-hero-video absolute inset-0 -z-20 h-full w-full object-cover" autoplay muted loop playsinline preload="metadata" poster="/media/hero-training.jpg" aria-hidden="true" tabindex="-1">
-                <source src="/media/hero-training.mp4" type="video/mp4">
-              </video>
-              <div class="absolute inset-0 -z-10 bg-gradient-to-t from-slate-950 via-slate-950/75 to-slate-950/20 sm:bg-gradient-to-r sm:from-slate-950 sm:via-slate-950/70 sm:to-transparent" aria-hidden="true"></div>
-              <div class="flex min-h-[460px] flex-col justify-end gap-4 p-6 sm:min-h-[420px] sm:max-w-xl sm:justify-center sm:p-10">
+            <section class="sl-hero overflow-hidden rounded-3xl border border-cyan-400/20 bg-gradient-to-br from-slate-900 via-slate-950 to-cyan-950/40">
+              <div class="relative aspect-video overflow-hidden bg-slate-900 sm:aspect-[21/9]">
+                <video id="hero-video" class="absolute inset-0 h-full w-full object-cover" muted loop playsinline preload="none" poster="/media/hero-poster-hd.jpg" aria-hidden="true" tabindex="-1"></video>
+              </div>
+              <div class="flex flex-col gap-4 p-6 sm:p-10 lg:max-w-3xl">
                 <p class="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-300">Sportlab · Train anywhere</p>
                 <h1 class="font-display text-4xl font-bold leading-[1.05] text-white sm:text-5xl">Your next level starts with <span class="text-cyan-300">one round.</span></h1>
-                <p class="max-w-md text-sm leading-6 text-slate-200">Fight-ready plans for your discipline, level and space, with a guided round timer that rings the bell for you.</p>
+                <p class="max-w-md text-sm leading-6 text-slate-300">Fight-ready plans for your discipline, level and space, with a guided round timer that rings the bell for you.</p>
                 <div class="flex flex-wrap gap-2">
-                  <span class="rounded-full border border-white/15 bg-slate-950/60 px-3 py-1 text-xs text-slate-200 backdrop-blur">9 disciplines</span>
-                  <span class="rounded-full border border-white/15 bg-slate-950/60 px-3 py-1 text-xs text-slate-200 backdrop-blur">Home or gym</span>
-                  <span class="rounded-full border border-white/15 bg-slate-950/60 px-3 py-1 text-xs text-slate-200 backdrop-blur">🔔 Round timer</span>
+                  <span class="rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs text-slate-300">9 disciplines</span>
+                  <span class="rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs text-slate-300">Home or gym</span>
+                  <span class="rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs text-slate-300">🔔 Round timer</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
                   <button type="button" data-scroll-to-builder class="rounded-xl bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-500/30 hover:bg-cyan-300">Build my workout</button>
-                  ${inPlayApp ? '' : '<button type="button" data-scroll-to-membership class="rounded-xl border border-white/25 bg-slate-950/50 px-5 py-3 text-sm font-semibold text-white backdrop-blur hover:border-cyan-300">Membership · AED 50/mo</button>'}
+                  ${inPlayApp ? '' : '<button type="button" data-scroll-to-membership class="rounded-xl border border-slate-600 px-5 py-3 text-sm font-semibold text-white hover:border-cyan-300">Membership · AED 50/mo</button>'}
                 </div>
                 ${window.SportlabWellness.renderStoreBadges(diaryCtx)}
               </div>
@@ -939,6 +938,49 @@
         `;
       }
 
+      /* Hero video: nothing downloads until the page has fully loaded and the browser is idle.
+         Phones get the 720p file, larger screens 1080p. Data-saver, slow connections and
+         reduced-motion keep the still poster. It pauses when off screen or in a background tab. */
+      let heroVideoAllowed = false;
+      let heroObserver = null;
+      function heroVideoWanted() {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+        const net = navigator.connection;
+        if (net && (net.saveData || /(^|-)2g$/.test(net.effectiveType || ''))) return false;
+        return true;
+      }
+      function startHeroVideo() {
+        const video = document.getElementById('hero-video');
+        if (!video || !heroVideoAllowed || !heroVideoWanted()) return;
+        if (!video.getAttribute('src')) {
+          const pixels = (video.clientWidth || window.innerWidth) * Math.min(window.devicePixelRatio || 1, 2);
+          video.src = pixels > 1000 ? '/media/hero-1080.mp4' : '/media/hero-720.mp4';
+          video.preload = 'auto';
+        }
+        if (!heroObserver && 'IntersectionObserver' in window) {
+          heroObserver = new IntersectionObserver(entries => {
+            const v = document.getElementById('hero-video');
+            if (!v) return;
+            const visible = entries.some(entry => entry.isIntersecting);
+            if (visible && !document.hidden) v.play().catch(() => {});
+            else v.pause();
+          }, { threshold: 0.1 });
+        }
+        if (heroObserver) { heroObserver.disconnect(); heroObserver.observe(video); }
+        else video.play().catch(() => {});
+      }
+      window.addEventListener('load', () => {
+        const go = () => { heroVideoAllowed = true; startHeroVideo(); };
+        if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 2500 });
+        else setTimeout(go, 1200);
+      });
+      document.addEventListener('visibilitychange', () => {
+        const v = document.getElementById('hero-video');
+        if (!v || !v.getAttribute('src')) return;
+        if (document.hidden) v.pause();
+        else startHeroVideo();
+      });
+
       function render() {
         if (state.activeTab === 'admin' && !adminUnlocked) state.activeTab = 'workouts';
         document.documentElement.className = state.dark ? 'dark' : 'light';
@@ -967,11 +1009,7 @@
           main.innerHTML = renderWorkoutsTab();
           const slot = main.querySelector('#hero-video');
           if (playing && slot) slot.replaceWith(playing);
-          const video = main.querySelector('#hero-video');
-          if (video) {
-            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) video.pause();
-            else if (video.paused) video.play().catch(() => {});
-          }
+          startHeroVideo();
         }
         else if (state.activeTab === 'progress') main.innerHTML = renderProgressTab();
         else if (state.activeTab === 'profile') main.innerHTML = renderProfileTab();
