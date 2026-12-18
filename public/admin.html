@@ -96,6 +96,10 @@
     .pill.completed { color: var(--good); border-color: rgba(52, 211, 153, .35); }
     .pill.pending { color: var(--warn); border-color: rgba(251, 191, 36, .35); }
     .pill.failed, .pill.canceled { color: var(--bad); border-color: rgba(251, 113, 133, .35); }
+    .rm-btn { border: 1px solid rgba(248,113,113,.45); background: transparent; color: #fca5a5; border-radius: 8px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+    .rm-btn:hover { background: rgba(248,113,113,.12); }
+    .rm-btn:disabled { opacity: .5; cursor: wait; }
+    .contact a { color: #a5f3fc; text-decoration: none; }
     .tag { display: inline-block; margin: 0 4px 2px 0; border-radius: 8px; padding: 1px 7px; font-size: 12px; background: rgba(34, 211, 238, .1); color: #a5f3fc; }
     .empty { color: var(--faint); font-size: 14px; padding: 18px 0; text-align: center; }
     .split { display: flex; height: 12px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--surface); margin: 10px 0 8px; }
@@ -167,7 +171,8 @@
     <section class="glass card">
       <div class="card-head"><h2>Accounts</h2><span class="updated" id="account-count"></span></div>
       <p class="hint">People who signed up or signed in through Sportlab</p>
-      <input type="search" id="account-search" placeholder="Search by email" style="margin-bottom:10px">
+      <div style="display:flex;gap:8px;margin-bottom:10px"><input type="search" id="account-search" placeholder="Search by name, phone or email" style="flex:1"><button class="link-btn" id="export-csv" type="button">Download CSV</button></div>
+      <p class="hint" id="remove-msg" role="status"></p>
       <div class="table-wrap" id="accounts"></div>
     </section>
   </main>
@@ -318,10 +323,13 @@
 
       function renderAccounts() {
         const q = $('account-search').value.trim().toLowerCase();
-        const list = data.accounts.filter(a => !q || a.email.toLowerCase().includes(q));
+        const digits = q.replace(/\D/g, '');
+        const localDigits = digits.startsWith('0') ? `971${digits.slice(1)}` : digits;
+        const list = data.accounts.filter(a => !q || [a.name, a.email].some(v => (v || '').toLowerCase().includes(q))
+          || (digits.length >= 3 && (a.phone || '').replace(/\D/g, '').includes(localDigits)));
         $('account-count').textContent = `${fmt(list.length)} of ${fmt(data.summary.accounts)}`;
         $('accounts').innerHTML = list.length
-          ? `<table><thead><tr><th>Email</th><th>Joined</th><th>Last seen</th><th>Unlocked</th></tr></thead><tbody>${list.map(a => `<tr><td>${esc(a.email)}</td><td>${esc(when(a.createdAt))}</td><td>${esc(when(a.lastSeenAt))}</td><td>${a.unlocked.length ? a.unlocked.map(d => `<span class="tag">${esc(d)}</span>`).join('') : '<span style="color:var(--faint)">Free only</span>'}</td></tr>`).join('')}</tbody></table>`
+          ? `<table><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Joined</th><th>Last seen</th><th>Unlocked</th><th></th></tr></thead><tbody>${list.map(a => `<tr><td>${a.name ? esc(a.name) : '<span style="color:var(--faint)">Not given yet</span>'}</td><td class="contact">${a.phone ? `<a href="tel:${esc(a.phone)}">${esc(a.phone)}</a> · <a href="https://wa.me/${esc(a.phone.replace('+', ''))}" target="_blank" rel="noopener">WhatsApp</a>` : '<span style="color:var(--faint)">—</span>'}</td><td>${esc(a.email)}</td><td>${esc(when(a.createdAt))}</td><td>${esc(when(a.lastSeenAt))}</td><td>${a.unlocked.length ? a.unlocked.map(d => `<span class="tag">${esc(d)}</span>`).join('') : '<span style="color:var(--faint)">Free only</span>'}</td><td><button type="button" class="rm-btn" data-remove="${esc(a.userId)}">Remove</button></td></tr>`).join('')}</tbody></table>`
           : '<p class="empty">No accounts match.</p>';
       }
 
@@ -351,6 +359,42 @@
         data = null; show('login');
       });
       $('account-search').addEventListener('input', () => data && renderAccounts());
+      $('accounts').addEventListener('click', async event => {
+        const btn = event.target.closest('[data-remove]');
+        if (!btn || !data) return;
+        const client = data.accounts.find(a => a.userId === btn.getAttribute('data-remove'));
+        if (!client) return;
+        const label = client.name ? `${client.name} (${client.email})` : client.email;
+        if (!confirm(`Remove ${label}?\n\nThis deletes their Sportlab data: name, phone, active memberships, friends and leaderboard points. Payment records are kept. They can still sign in again later as a new member.`)) return;
+        btn.disabled = true;
+        $('remove-msg').textContent = '';
+        try {
+          const res = await fetch(`/api/admin/clients?userId=${encodeURIComponent(client.userId)}`, { method: 'DELETE' });
+          const body = await res.json().catch(() => ({}));
+          if (res.status === 401) { show('login'); return; }
+          if (!res.ok) { $('remove-msg').textContent = body.error || 'Could not remove this client.'; btn.disabled = false; return; }
+          $('remove-msg').textContent = `Removed ${label}.`;
+          await load();
+        } catch {
+          $('remove-msg').textContent = 'Network error. Try again.';
+          btn.disabled = false;
+        }
+      });
+      $('export-csv').addEventListener('click', () => {
+        if (!data) return;
+        // Neutralise spreadsheet formulas in member-typed text; phones are validated digits only.
+        const cell = v => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`; return `"${t.replace(/"/g, '""')}"`; };
+        const phoneCell = p => /^\+\d{8,15}$/.test(p || '') ? `="${p}"` : '""';
+        const rows = [['Name', 'Phone', 'Email', 'Joined', 'Last seen', 'Unlocked']]
+          .map(r => r.map(cell).join(','))
+          .concat(data.accounts.map(a => [cell(a.name), phoneCell(a.phone), cell(a.email), cell(a.createdAt), cell(a.lastSeenAt), cell(a.unlocked.join(' '))].join(',')));
+        const blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `sportlab-clients-${new Date().toISOString().slice(0, 10)}.csv`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      });
       document.querySelectorAll('[data-table-toggle]').forEach(btn => btn.addEventListener('click', () => {
         const name = btn.getAttribute('data-table-toggle');
         const table = $(`table-${name}`), chart = $(`chart-${name}`);

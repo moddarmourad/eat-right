@@ -1390,7 +1390,7 @@
           const result = await readApiResponse(response);
           if (!response.ok) throw new Error(result.error || 'Account service is unavailable.');
           accountSession = result.user;
-          if (accountSession) await loadEntitlements();
+          if (accountSession) { await loadEntitlements(); checkContactDetails(); }
           else { ownedDisciplines = new Set(); memberships = new Map(); }
           if (accountSession || !accountMessage.startsWith('Google sign-in')) accountMessage = '';
         } catch (error) {
@@ -1399,6 +1399,76 @@
           accountChecking = false;
           render();
         }
+      }
+
+      // Members give their name and phone once after signing in; the admin panel shows them.
+      let contactCheckInFlight = false;
+      async function checkContactDetails() {
+        if (!accountSession || contactCheckInFlight || document.getElementById('contact-gate')) return;
+        contactCheckInFlight = true;
+        try {
+          const response = await fetch('/api/profile', { cache: 'no-store' });
+          if (!response.ok) return; // Never lock someone out because the check itself failed.
+          const result = await readApiResponse(response);
+          if (!result.phone) showContactGate(result.name || accountSession.name || '');
+        } catch {
+          // Offline or unavailable: ask again next time.
+        } finally {
+          contactCheckInFlight = false;
+        }
+      }
+
+      function showContactGate(name) {
+        const gate = document.createElement('div');
+        gate.id = 'contact-gate';
+        gate.setAttribute('role', 'dialog');
+        gate.setAttribute('aria-modal', 'true');
+        gate.setAttribute('aria-labelledby', 'contact-gate-title');
+        gate.className = 'fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-slate-950/90 backdrop-blur p-4';
+        gate.innerHTML = `
+          <form class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl" novalidate>
+            <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">One last step</p>
+            <h2 id="contact-gate-title" class="mt-1 font-display text-2xl font-bold text-white">Your name and phone</h2>
+            <p class="mt-1 text-sm text-slate-400">So the Sportlab team can reach you about your account and memberships. We never share it.</p>
+            <label class="mt-4 block text-xs text-slate-400">Full name
+              <input name="name" autocomplete="name" required maxlength="80" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white" value="${esc(name)}">
+            </label>
+            <label class="mt-3 block text-xs text-slate-400">Phone number
+              <input name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="050 123 4567" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+            </label>
+            <p data-contact-error class="mt-3 min-h-[1.25rem] text-sm text-rose-300" role="alert"></p>
+            <button type="submit" class="mt-2 w-full rounded-xl bg-cyan-400 px-4 py-3 text-sm font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-60">Continue</button>
+            <button type="button" data-contact-signout class="mt-3 w-full text-xs text-slate-500 hover:text-slate-300">Sign out instead</button>
+          </form>`;
+        document.body.appendChild(gate);
+        const form = gate.querySelector('form');
+        const error = gate.querySelector('[data-contact-error]');
+        const submit = form.querySelector('button[type="submit"]');
+        form.querySelector(name ? 'input[name="phone"]' : 'input[name="name"]').focus();
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          error.textContent = '';
+          submit.disabled = true;
+          try {
+            const fields = new FormData(form);
+            const response = await fetch('/api/profile', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name: fields.get('name'), phone: fields.get('phone') })
+            });
+            const result = await readApiResponse(response);
+            if (!response.ok) throw new Error(result.error || 'Could not save your details.');
+            gate.remove();
+          } catch (err) {
+            error.textContent = err instanceof Error ? err.message : 'Could not save your details.';
+          } finally {
+            submit.disabled = false;
+          }
+        });
+        gate.querySelector('[data-contact-signout]').addEventListener('click', async () => {
+          gate.remove();
+          await signOut();
+        });
       }
 
       async function submitAccountForm(form) {
@@ -1435,6 +1505,7 @@
           accountMessage = '';
           await loadEntitlements();
           render();
+          checkContactDetails();
         } catch (error) {
           accountMessage = error instanceof Error ? error.message : 'Account service is unavailable.';
           render();

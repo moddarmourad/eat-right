@@ -1,7 +1,10 @@
 import { isAdmin } from "@/lib/server/admin";
 import { supabaseAdminRequest } from "@/lib/server/supabase";
 
-interface AccountRow { user_id: string; email: string; created_at: string; last_seen_at: string }
+interface AccountRow {
+  user_id: string; email: string; created_at: string; last_seen_at: string;
+  full_name: string | null; phone: string | null;
+}
 interface PurchaseRow {
   id: string; user_id: string; discipline: string; amount: number; currency_code: string;
   status: string; created_at: string; paid_at: string | null;
@@ -23,7 +26,7 @@ export async function GET(request: Request) {
   try {
     const since = daysAgo(59);
     const [accounts, purchases, entitlements, events] = await Promise.all([
-      supabaseAdminRequest<AccountRow[]>("sportlab_accounts?select=user_id,email,created_at,last_seen_at&order=created_at.desc&limit=5000"),
+      supabaseAdminRequest<AccountRow[]>("sportlab_accounts?select=user_id,email,full_name,phone,created_at,last_seen_at&order=created_at.desc&limit=5000"),
       supabaseAdminRequest<PurchaseRow[]>("sportlab_discipline_purchases?select=id,user_id,discipline,amount,currency_code,status,created_at,paid_at&order=created_at.desc&limit=5000"),
       supabaseAdminRequest<EntitlementRow[]>("sportlab_discipline_entitlements?select=user_id,discipline,granted_at&limit=10000"),
       supabaseAdminRequest<EventRow[]>(`sportlab_events_daily?select=day,event,platform,total&day=gte.${since}&limit=10000`),
@@ -83,6 +86,9 @@ export async function GET(request: Request) {
         usageByDay,
         platformTotals,
         accounts: accounts.slice(0, 500).map((a) => ({
+          userId: a.user_id,
+          name: a.full_name ?? "",
+          phone: a.phone ?? "",
           email: a.email,
           createdAt: a.created_at,
           lastSeenAt: a.last_seen_at,
