@@ -819,6 +819,6 @@
 
   window.SportlabWellness = {
     renderWater, bindWater, renderReminders, bindReminders, startScheduler,
-    renderAchievements, renderStoreBadges, bindSessions, toast, celebrate, waterGoal
+    renderAchievements, renderStoreBadges, bindSessions, startSession, toast, celebrate, waterGoal
   };
 })();

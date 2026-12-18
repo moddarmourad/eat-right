@@ -194,6 +194,71 @@
       .sl-enter > *, .sl-sheet, .sl-sheet-backdrop { animation: none !important; }
       .sl-ring-arc, .sl-bar { transition: none; }
     }
+
+    /* ---------- Quick start, bottom tab bar and motion ---------- */
+    .sl-rail { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .sl-rail::-webkit-scrollbar { display: none; }
+    .sl-sport { transition: transform .2s cubic-bezier(.2, .8, .2, 1), border-color .2s, background .25s, box-shadow .25s; }
+    .sl-sport:active { transform: scale(.95); }
+    .sl-sport[aria-checked="true"] {
+      border-color: rgba(34, 211, 238, .75) !important;
+      background: linear-gradient(160deg, rgba(34, 211, 238, .24), rgba(14, 165, 233, .05) 70%) !important;
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, .3), 0 14px 30px -14px rgba(34, 211, 238, .75);
+      transform: translateY(-2px);
+    }
+    .sl-sport[aria-checked="true"] .sl-sport-icon { animation: sl-bob .5s cubic-bezier(.2, .9, .25, 1.4) both; }
+    @keyframes sl-bob { 0% { transform: scale(.7) rotate(-10deg); } 100% { transform: none; } }
+    .sl-seg button { color: #94a3b8; transition: background .2s, color .2s, box-shadow .2s, transform .15s; }
+    .sl-seg button:active { transform: scale(.96); }
+    .sl-seg button[aria-checked="true"] {
+      color: #020617; background: linear-gradient(135deg, #67e8f9, #22d3ee 50%, #0ea5e9);
+      box-shadow: 0 6px 18px -8px rgba(34, 211, 238, .8), inset 0 1px 0 rgba(255, 255, 255, .35);
+    }
+    .sl-quick { position: relative; }
+    .sl-quick::before {
+      content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+      background: linear-gradient(140deg, rgba(103, 232, 249, .55), transparent 35%, transparent 65%, rgba(14, 165, 233, .45));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+    }
+    .sl-gear summary::-webkit-details-marker { display: none; }
+    .sl-cta { position: relative; overflow: hidden; letter-spacing: .01em; }
+    .sl-cta::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .5) 50%, transparent 70%);
+      transform: translateX(-120%); animation: sl-sheen 3.4s ease-in-out 1.2s infinite;
+    }
+    @keyframes sl-sheen { 55%, 100% { transform: translateX(120%); } }
+    .sl-streak { animation: sl-rise .5s .15s both; }
+    #main-content button:not(:disabled) { -webkit-tap-highlight-color: transparent; }
+    .sl-tabbar {
+      position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 40;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px; border-radius: 22px;
+      background: rgba(2, 6, 23, .8); border: 1px solid rgba(148, 163, 184, .16);
+      backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
+      box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .05);
+    }
+    .sl-tabbar button {
+      display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 52px; justify-content: center;
+      border-radius: 16px; font-size: 11px; font-weight: 600; color: #94a3b8; -webkit-tap-highlight-color: transparent;
+      transition: color .2s, background .25s, box-shadow .25s, transform .15s;
+    }
+    .sl-tabbar button:active { transform: scale(.94); }
+    .sl-tabbar svg { width: 22px; height: 22px; }
+    .sl-tabbar button[aria-current="page"] {
+      color: #020617; background: linear-gradient(135deg, #67e8f9, #22d3ee 45%, #0ea5e9);
+      box-shadow: 0 8px 22px -8px rgba(34, 211, 238, .85), inset 0 1px 0 rgba(255, 255, 255, .35);
+    }
+    .sl-tabbar button[aria-current="page"] svg { animation: sl-bob .45s cubic-bezier(.2, .9, .25, 1.4) both; }
+    @media (min-width: 640px) { .sl-tabbar { display: none; } }
+    @media (max-width: 639px) {
+      #main-content { padding-bottom: 112px; }
+      #about-sportlab { padding-bottom: 96px; }
+      .sl-toast { bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sl-cta::after, .sl-sport-icon, .sl-tabbar svg, .sl-streak { animation: none !important; }
+      .sl-sport, .sl-seg button, .sl-tabbar button { transition: none; }
+    }
   </style>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100 font-sans antialiased selection:bg-cyan-400 selection:text-slate-950">
@@ -331,8 +396,8 @@
           </div>
         </div>
 
-        <nav aria-label="Primary sections" class="flex flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1">
-          <button type="button" data-main-tab="workouts" class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors">Workouts</button>
+        <nav aria-label="Primary sections" class="hidden sm:flex flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1">
+          <button type="button" data-main-tab="workouts" class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors">Train</button>
           <button type="button" data-main-tab="nutrition" class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors">Food</button>
           <button type="button" data-main-tab="progress" class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors">Progress</button>
           <button type="button" data-main-tab="profile" class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors">Profile</button>
@@ -343,6 +408,12 @@
 
     <!-- Main Container -->
     <main id="main-content" class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6"></main>
+    <nav class="sl-tabbar" aria-label="App sections">
+      <button type="button" data-main-tab="workouts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg><span>Train</span></button>
+      <button type="button" data-main-tab="nutrition"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v8a2 2 0 0 0 2 2v8M11 3v6M3 3v6a4 4 0 0 0 4 4M17 21V3c2.2 0 4 2.7 4 6s-1.8 5-4 5"/></svg><span>Food</span></button>
+      <button type="button" data-main-tab="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/></svg><span>Progress</span></button>
+      <button type="button" data-main-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profile</span></button>
+    </nav>
 
     <!-- About Sportlab: plain HTML so search engines read it without running scripts. -->
     <footer id="about-sportlab" class="border-t border-slate-800 mt-8">
@@ -487,7 +558,7 @@
       const equipmentOptions = window.SportlabWorkouts.EQUIPMENT;
       state.workouts = state.workouts.filter(workout => workoutDisciplines.includes(workout.sport));
       state.activeTab = 'workouts';
-      if (!workoutDisciplines.includes(state.workoutForm.sport) || paidDisciplines.has(state.workoutForm.sport)) state.workoutForm.sport = 'Weightlifting';
+      if (!workoutDisciplines.includes(state.workoutForm.sport)) state.workoutForm.sport = 'Weightlifting';
       if (!['Home', 'Gym'].includes(state.workoutForm.location)) state.workoutForm.location = 'Home';
       state.workoutForm.equipment = state.workoutForm.equipment.filter(item => equipmentOptions.includes(item));
       state.feedback = '';
@@ -847,10 +918,161 @@
               </ul>
               <div class="mt-6 flex flex-wrap items-center gap-3">
                 <button type="button" data-scroll-to-builder class="rounded-xl bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-300">${active.length ? 'Train now' : 'Choose your discipline'}</button>
-                <p class="text-xs text-slate-400">${active.length ? `Active: ${active.map(esc).join(', ')}` : 'Pick a paid discipline in the builder below, then tap Unlock.'}</p>
+                <p class="text-xs text-slate-400">${active.length ? `Active: ${active.map(esc).join(', ')}` : 'Tap a discipline marked 🔒 above, then Unlock.'}</p>
               </div>
             </section>`;
       }
+
+      const SPORT_META = {
+        'Weightlifting': { icon: '🏋️', tag: 'Strength' },
+        'HIIT': { icon: '⚡', tag: 'Burn' },
+        'Boxing': { icon: '🥊', tag: 'Rounds' },
+        'Muay Thai': { icon: '🦵', tag: 'Kicks & knees' },
+        'MMA': { icon: '👊', tag: 'All-round' },
+        'BJJ': { icon: '🥋', tag: 'Grappling' },
+        'Wrestling': { icon: '🤼', tag: 'Takedowns' },
+        'CrossFit': { icon: '🔥', tag: 'WODs' },
+        'Hyrox': { icon: '🏃', tag: 'Race fit' }
+      };
+      // Free disciplines and active memberships first, so the usual pick is one tap away.
+      function orderedDisciplines() {
+        const rank = sport => ownedDisciplines.has(sport) ? 0 : paidDisciplines.has(sport) ? 2 : 1;
+        return workoutDisciplines.slice().sort((a, b) => rank(a) - rank(b));
+      }
+
+      function greeting() {
+        const hour = new Date().getHours();
+        const part = hour < 5 ? 'Late session' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+        const first = accountSession && accountSession.name ? String(accountSession.name).trim().split(/\s+/)[0] : '';
+        return first ? `${part}, ${first}` : part;
+      }
+
+      function segmented(field, options, label) {
+        const current = state.workoutForm[field];
+        return `
+          <div>
+            <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">${label}</p>
+            <div role="radiogroup" aria-label="${label}" class="sl-seg grid gap-1 rounded-2xl border border-slate-800 bg-slate-950 p-1" style="grid-template-columns:repeat(${options.length},minmax(0,1fr))">
+              ${options.map(([value, text]) => `<button type="button" role="radio" aria-checked="${current === value}" data-pick-field="${field}" data-pick-value="${esc(value)}" class="rounded-xl px-1 py-2.5 text-sm font-semibold">${text}</button>`).join('')}
+            </div>
+          </div>`;
+      }
+
+      function renderHero() {
+        return `
+          <section class="sl-hero relative overflow-hidden rounded-3xl border border-cyan-400/20">
+            <video id="hero-video" class="absolute inset-0 h-full w-full object-cover opacity-60" muted loop playsinline preload="none" poster="/media/train-poster.jpg" aria-hidden="true" tabindex="-1"></video>
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-slate-950/10" aria-hidden="true"></div>
+            <div class="relative flex min-h-[210px] flex-col justify-end gap-2 p-6 sm:min-h-[320px] sm:p-10">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.25em] text-cyan-300">Sportlab · Train anywhere</p>
+              <h1 class="font-display text-3xl font-bold leading-[1.05] text-white sm:text-5xl">Your next level starts with <span class="text-cyan-300">one round.</span></h1>
+              <p class="max-w-md text-sm text-slate-300">Pick your sport, tap Start, and the bell does the rest.</p>
+            </div>
+          </section>`;
+      }
+
+      function renderQuickStart(info) {
+        const { selectedSport, isPaid, isOwned, needsCheckout, wasMember, canRenew, paidNote } = info;
+        const streak = calculateWorkoutStreak();
+        const gear = state.workoutForm.equipment;
+        const minutes = String(state.workoutForm.duration).replace(' min', '');
+        return `
+          <section id="workout-builder" class="sl-quick scroll-mt-24 rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-cyan-300">${esc(greeting())}</p>
+                <h2 class="mt-0.5 font-display text-xl font-bold text-white sm:text-2xl">What are we training?</h2>
+              </div>
+              <div class="sl-streak shrink-0 rounded-2xl border px-3 py-2 text-center ${streak ? 'border-amber-400/40 bg-amber-400/10' : 'border-slate-800 bg-slate-950'}" title="Workout streak">
+                <div class="text-lg leading-none">${streak ? '🔥' : '✨'}</div>
+                <div class="mt-1 text-[11px] font-semibold ${streak ? 'text-amber-200' : 'text-slate-400'}">${streak ? `${streak} day${streak === 1 ? '' : 's'}` : 'Day 1'}</div>
+              </div>
+            </div>
+
+            <div class="sl-rail -mx-5 flex snap-x gap-2.5 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6" role="radiogroup" aria-label="Discipline">
+              ${orderedDisciplines().map(sport => {
+                const meta = SPORT_META[sport] || { icon: '🏅', tag: '' };
+                const paid = paidDisciplines.has(sport);
+                const owned = ownedDisciplines.has(sport);
+                const badge = !paid ? '<span class="text-emerald-300">Free</span>' : owned ? '<span class="text-cyan-300">Active</span>' : inPlayApp ? '<span class="text-slate-500">🔒 Locked</span>' : '<span class="text-slate-400">🔒 AED 50</span>';
+                return `<button type="button" role="radio" aria-checked="${selectedSport === sport}" data-pick-sport="${esc(sport)}" class="sl-sport snap-start shrink-0 w-[112px] rounded-2xl border border-slate-800 bg-slate-950 p-3 text-left">
+                  <span class="sl-sport-icon block text-[26px] leading-none" aria-hidden="true">${meta.icon}</span>
+                  <span class="mt-2 block text-sm font-bold text-white">${esc(sport)}</span>
+                  <span class="mt-0.5 block text-[11px] font-semibold">${badge}</span>
+                </button>`;
+              }).join('')}
+            </div>
+
+            ${segmented('level', [['Beginner', 'Easy'], ['Intermediate', 'Medium'], ['Advanced', 'Hard']], 'Level')}
+            <div class="grid grid-cols-[1.5fr_1fr] gap-3">
+              ${segmented('duration', [['20 min', '20′'], ['30 min', '30′'], ['45 min', '45′'], ['60 min', '60′']], 'Minutes')}
+              ${segmented('location', [['Home', 'Home'], ['Gym', 'Gym']], 'Where')}
+            </div>
+
+            <details class="sl-gear group rounded-2xl border border-slate-800 bg-slate-950 px-4 py-3" ${state.gearOpen ? 'open' : ''}>
+              <summary class="flex cursor-pointer list-none items-center justify-between text-sm text-slate-300">
+                <span>Equipment <span class="text-slate-500">· ${gear.length ? esc(gear.join(', ')) : 'bodyweight only'}</span></span>
+                <span class="text-slate-500 transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
+              </summary>
+              <div class="mt-3 flex flex-wrap gap-2">${equipmentOptions.map(item => {
+                const active = gear.includes(item);
+                return `<button type="button" data-gear="${esc(item)}" aria-pressed="${active}" class="rounded-full border px-3 py-1.5 text-xs font-medium ${active ? 'border-cyan-400 bg-cyan-400/10 text-cyan-300' : 'border-slate-700 bg-slate-950 text-slate-400'}">${esc(item)}</button>`;
+              }).join('')}</div>
+            </details>
+
+            ${isPaid && (isOwned || wasMember) ? `<p class="text-xs ${isOwned ? 'text-cyan-200/80' : 'text-amber-200'}">${paidNote}</p>` : ''}
+
+            ${needsCheckout && inPlayApp
+              ? '<button type="button" disabled class="w-full rounded-2xl border border-slate-700 px-5 py-4 text-base font-semibold text-slate-400 cursor-not-allowed">🔒 Locked on this account</button>'
+              : needsCheckout
+              ? `<button type="button" data-buy-discipline="${esc(selectedSport)}" class="sl-cta w-full rounded-2xl bg-cyan-400 px-5 py-4 text-base font-bold text-slate-950">🔓 ${wasMember ? 'Renew' : 'Unlock'} ${esc(selectedSport)} · AED 50 / month</button>
+                 <p class="-mt-2 text-center text-xs text-slate-500">30 days of fresh ${esc(selectedSport)} sessions + meal generator. No auto-renew.</p>`
+              : `<button type="button" data-quick-start class="sl-cta w-full rounded-2xl bg-cyan-400 px-5 py-4 text-base font-bold text-slate-950">▶ Start ${esc(selectedSport)} · ${esc(minutes)} min</button>
+                 <div class="-mt-2 flex items-center justify-center gap-4 text-xs">
+                   <button type="button" data-quick-save class="text-slate-400 underline-offset-4 hover:text-white hover:underline">Save for later</button>
+                   ${canRenew ? `<button type="button" data-buy-discipline="${esc(selectedSport)}" class="text-cyan-300 underline-offset-4 hover:underline">Renew · AED 50 (+30 days)</button>` : ''}
+                 </div>`}
+            ${state.feedback ? `<p role="status" class="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-cyan-300">${esc(state.feedback)}</p>` : ''}
+            ${activeCheckout && !inPlayApp ? `
+              <section class="rounded-2xl border border-cyan-400/30 bg-slate-950 p-4 space-y-3" aria-label="Ziina payment status">
+                <div class="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 class="font-semibold text-white">${esc(activeCheckout.discipline)} payment</h3>
+                    <p class="text-xs text-slate-400">Paid on Ziina's secure page. We unlock it as soon as Ziina confirms.</p>
+                  </div>
+                  <button type="button" data-close-checkout class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-cyan-400">Close</button>
+                </div>
+                <button type="button" data-verify-payment ${checkoutVerifying ? 'disabled' : ''} class="w-full rounded-xl border border-cyan-400/40 px-4 py-2.5 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10 disabled:cursor-wait disabled:opacity-60">${checkoutVerifying ? 'Checking payment…' : 'Check payment again'}</button>
+              </section>
+            ` : ''}
+          </section>`;
+      }
+
+      // Build a fresh workout from the current picks and keep it in history.
+      function generateAndSave() {
+        const form = state.workoutForm;
+        if (paidDisciplines.has(form.sport) && !ownedDisciplines.has(form.sport)) return null;
+        const plan = window.SportlabWorkouts.generate({
+          sport: form.sport, level: form.level, duration: form.duration, location: form.location, equipment: form.equipment
+        });
+        const workout = {
+          id: `w-${Date.now()}`,
+          sport: plan.sport,
+          level: plan.level,
+          duration: plan.duration,
+          location: plan.location,
+          date: todayISO(),
+          estimatedMinutes: plan.estimatedMinutes,
+          sections: plan.sections
+        };
+        state.workouts.unshift(workout);
+        track('workout_generated');
+        state.feedback = '';
+        save();
+        return workout;
+      }
+
+      function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (error) { /* unsupported */ } }
 
       function renderWorkoutsTab() {
         const selectedSport = state.workoutForm.sport;
@@ -866,91 +1088,12 @@
           : wasMember ? `Your month ended on ${esc(expiryDate(selectedSport))}. Pay AED 50 to continue for another 30 days.`
           : 'AED 50 per month, paid securely with Ziina. Each payment gives 30 days of access; pay again to continue. No automatic charges.';
         const workouts = state.workouts;
+        const newcomer = !workouts.length && !ownedDisciplines.size;
         return `
           <div class="space-y-5">
-            <section class="sl-hero overflow-hidden rounded-3xl border border-cyan-400/20 bg-gradient-to-br from-slate-900 via-slate-950 to-cyan-950/40">
-              <div class="relative aspect-video overflow-hidden bg-slate-900 sm:aspect-[21/9]">
-                <video id="hero-video" class="absolute inset-0 h-full w-full object-cover" muted loop playsinline preload="none" poster="/media/train-poster.jpg" aria-hidden="true" tabindex="-1"></video>
-              </div>
-              <div class="flex flex-col gap-4 p-6 sm:p-10 lg:max-w-3xl">
-                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-300">Sportlab · Train anywhere</p>
-                <h1 class="font-display text-4xl font-bold leading-[1.05] text-white sm:text-5xl">Your next level starts with <span class="text-cyan-300">one round.</span></h1>
-                <p class="max-w-md text-sm leading-6 text-slate-300">Fight-ready plans for your discipline, level and space, with a guided round timer that rings the bell for you.</p>
-                <div class="flex flex-wrap gap-2">
-                  <span class="rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs text-slate-300">9 disciplines</span>
-                  <span class="rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs text-slate-300">Home or gym</span>
-                  <span class="rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs text-slate-300">🔔 Round timer</span>
-                </div>
-                <div class="flex flex-wrap items-center gap-3">
-                  <button type="button" data-scroll-to-builder class="rounded-xl bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-500/30 hover:bg-cyan-300">Build my workout</button>
-                  ${inPlayApp ? '' : '<button type="button" data-scroll-to-membership class="rounded-xl border border-slate-600 px-5 py-3 text-sm font-semibold text-white hover:border-cyan-300">Membership · AED 50/mo</button>'}
-                </div>
-                ${window.SportlabWellness.renderStoreBadges(diaryCtx)}
-              </div>
-            </section>
-            ${inPlayApp ? '' : renderMembershipCard()}
-            <section id="workout-builder" class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
-              <div>
-                <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Training plan builder</p>
-                <h1 class="font-display text-2xl font-bold text-white mt-1">Build a workout for wherever you are</h1>
-                <p class="text-sm text-slate-400 mt-1">Your level sets the sets, reps, rest and intensity. Your duration sets how much work fits in. Every session is freshly built.</p>
-              </div>
-              <form id="workout-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label class="text-xs text-slate-400">Discipline
-                  <select name="sport" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
-                    ${workoutDisciplines.map(sport => `<option value="${esc(sport)}" ${selectedSport === sport ? 'selected' : ''}>${esc(sport)}${paidDisciplines.has(sport) ? (ownedDisciplines.has(sport) ? ' · Active' : memberships.has(sport) && !inPlayApp ? ' · Expired, renew' : lockedLabel) : ' · Free'}</option>`).join('')}
-                  </select>
-                </label>
-                <label class="text-xs text-slate-400">Training location
-                  <select name="location" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
-                    <option value="Home" ${state.workoutForm.location === 'Home' ? 'selected' : ''}>Home / no gym</option>
-                    <option value="Gym" ${state.workoutForm.location === 'Gym' ? 'selected' : ''}>Gym</option>
-                  </select>
-                </label>
-                <label class="text-xs text-slate-400">Level
-                  <select name="level" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
-                    ${['Beginner', 'Intermediate', 'Advanced'].map(level => `<option ${state.workoutForm.level === level ? 'selected' : ''}>${level}</option>`).join('')}
-                  </select>
-                </label>
-                <label class="text-xs text-slate-400">Duration
-                  <select name="duration" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
-                    ${['20 min', '30 min', '45 min', '60 min'].map(duration => `<option ${state.workoutForm.duration === duration ? 'selected' : ''}>${duration}</option>`).join('')}
-                  </select>
-                </label>
-                <div class="sm:col-span-2">
-                  <span class="block text-xs text-slate-400 mb-2">Equipment available (optional)</span>
-                  <div class="flex flex-wrap gap-2">${equipmentOptions.map(item => {
-                    const active = state.workoutForm.equipment.includes(item);
-                    return `<button type="button" data-gear="${esc(item)}" aria-pressed="${active}" class="rounded-full border px-3 py-1.5 text-xs font-medium ${active ? 'border-cyan-400 bg-cyan-400/10 text-cyan-300' : 'border-slate-700 bg-slate-950 text-slate-400'}">${esc(item)}</button>`;
-                  }).join('')}</div>
-                </div>
-                ${isPaid ? `
-                  <div class="sm:col-span-2 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
-                    <p class="font-semibold ${isOwned ? 'text-cyan-200' : 'text-amber-200'}">${esc(selectedSport)}${isOwned ? ' · Active' : wasMember && !inPlayApp ? ' · Expired' : lockedLabel}</p>
-                    <p class="mt-1 text-sm text-slate-300">${paidNote}</p>
-                    ${canRenew ? `<button type="button" data-buy-discipline="${esc(selectedSport)}" class="mt-3 rounded-xl border border-cyan-400/50 px-4 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10">Renew ${esc(selectedSport)} · AED 50 (+30 days)</button>` : ''}
-                  </div>
-                ` : ''}
-                ${needsCheckout && inPlayApp
-                  ? '<button type="button" disabled class="sm:col-span-2 rounded-xl border border-slate-700 px-5 py-2.5 text-sm font-semibold text-slate-400 cursor-not-allowed">Locked on this account</button>'
-                  : needsCheckout
-                  ? `<button type="button" data-buy-discipline="${esc(selectedSport)}" class="sm:col-span-2 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">${wasMember ? 'Renew' : 'Unlock'} ${esc(selectedSport)} · AED 50 / month</button>`
-                  : '<button type="submit" class="sm:col-span-2 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Generate &amp; save workout</button>'}
-              </form>
-              ${state.feedback ? `<p role="status" class="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-cyan-300">${esc(state.feedback)}</p>` : ''}
-              ${activeCheckout && !inPlayApp ? `
-                <section class="rounded-xl border border-cyan-400/30 bg-slate-950 p-4 space-y-3" aria-label="Ziina payment status">
-                  <div class="flex items-center justify-between gap-3">
-                    <div>
-                      <h2 class="font-semibold text-white">${esc(activeCheckout.discipline)} payment</h2>
-                      <p class="text-xs text-slate-400">Paid on Ziina's secure page. We unlock it as soon as Ziina confirms.</p>
-                    </div>
-                    <button type="button" data-close-checkout class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-cyan-400">Close</button>
-                  </div>
-                  <button type="button" data-verify-payment ${checkoutVerifying ? 'disabled' : ''} class="w-full rounded-xl border border-cyan-400/40 px-4 py-2.5 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10 disabled:cursor-wait disabled:opacity-60">${checkoutVerifying ? 'Checking payment…' : 'Check payment again'}</button>
-                </section>
-              ` : ''}
-            </section>
+            ${newcomer ? renderHero() : ''}
+            ${renderQuickStart({ selectedSport, isPaid, isOwned, needsCheckout, wasMember, canRenew, paidNote })}
+            ${newcomer && !inPlayApp ? renderMembershipCard() : ''}
             ${window.SportlabPlan.render(diaryCtx)}
             <section class="space-y-3">
               <div class="flex items-center justify-between gap-3">
@@ -965,14 +1108,16 @@
                       <h3 class="font-bold text-white mt-1">${esc(workout.sport)} · ${esc(workout.level)}</h3>
                     </div>
                     <div class="flex shrink-0 items-center gap-3">
-                      ${Array.isArray(workout.sections) && workout.sections.length ? `<button type="button" data-start-session="${esc(workout.id)}" class="rounded-xl bg-cyan-400 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-300">▶ Start guided session</button>` : ''}
+                      ${Array.isArray(workout.sections) && workout.sections.length ? `<button type="button" data-start-session="${esc(workout.id)}" class="rounded-xl bg-cyan-400 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-300">▶ Start</button>` : ''}
                       <button type="button" data-del-workout="${esc(workout.id)}" class="text-xs text-rose-400 hover:underline">Remove</button>
                     </div>
                   </div>
                   ${Array.isArray(workout.sections) ? renderWorkoutSections(workout) : `<ol class="grid grid-cols-1 sm:grid-cols-2 gap-2">${(Array.isArray(workout.blocks) ? workout.blocks : []).map(block => `<li class="rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-200">${esc(block)}</li>`).join('')}</ol>`}
                 </article>
-              `).join('') : '<div class="rounded-2xl border border-dashed border-slate-700 bg-slate-900 p-8 text-center"><p class="font-semibold text-white">No workouts logged yet</p><p class="mt-1 text-sm text-slate-400">Generate your first session above. Your history will show only workouts you save.</p></div>'}
+              `).join('') : '<div class="rounded-2xl border border-dashed border-slate-700 bg-slate-900 p-8 text-center"><p class="font-semibold text-white">No workouts logged yet</p><p class="mt-1 text-sm text-slate-400">Pick a discipline above and tap Start. Your sessions show up here.</p></div>'}
             </section>
+            ${!newcomer && !inPlayApp && !ownedDisciplines.size ? renderMembershipCard() : ''}
+            <div class="pt-2">${window.SportlabWellness.renderStoreBadges(diaryCtx)}</div>
           </div>
         `;
       }
@@ -1151,7 +1296,15 @@
         // Sportlab uses the dark theme only.
         document.documentElement.className = 'dark';
         document.body.className = 'min-h-screen bg-slate-950 text-slate-100 font-sans antialiased selection:bg-cyan-400 selection:text-slate-950';
-        document.querySelectorAll('[data-main-tab]').forEach(button => {
+        document.querySelectorAll('.sl-tabbar [data-main-tab]').forEach(button => {
+          if (button.getAttribute('data-main-tab') === state.activeTab) button.setAttribute('aria-current', 'page');
+          else button.removeAttribute('aria-current');
+        });
+        const about = document.getElementById('about-sportlab');
+        if (about) about.hidden = state.activeTab !== 'workouts';
+        const railBefore = document.querySelector('.sl-rail');
+        const railScroll = railBefore ? railBefore.scrollLeft : null;
+        document.querySelectorAll('header [data-main-tab]').forEach(button => {
           const active = button.getAttribute('data-main-tab') === state.activeTab;
           button.className = active
             ? 'px-3 py-1.5 rounded-lg text-sm font-semibold bg-cyan-400 text-slate-950 transition-colors'
@@ -1174,6 +1327,12 @@
           const slot = main.querySelector('#hero-video');
           if (playing && slot) slot.replaceWith(playing);
           startHeroVideo();
+          const rail = main.querySelector('.sl-rail');
+          if (rail && railScroll !== null) rail.scrollLeft = railScroll;
+          else if (rail) {
+            const picked = rail.querySelector('[aria-checked="true"]');
+            if (picked && picked.offsetLeft > rail.clientWidth - 40) rail.scrollLeft = picked.offsetLeft - 20;
+          }
         }
         else if (state.activeTab === 'progress') main.innerHTML = renderProgressTab();
         else if (state.activeTab === 'profile') main.innerHTML = renderProfileTab();
@@ -1195,6 +1354,7 @@
         window.SportlabFriends.bind(diaryCtx);
         document.querySelectorAll('[data-main-tab]').forEach(button => {
           button.onclick = () => {
+            if (state.activeTab !== button.getAttribute('data-main-tab')) { buzz(); window.scrollTo({ top: 0 }); }
             state.activeTab = button.getAttribute('data-main-tab');
             save();
             render();
@@ -1258,47 +1418,42 @@
           render();
         };
 
-        const workoutForm = document.getElementById('workout-form');
-        if (workoutForm) {
-          workoutForm.onchange = () => {
-            state.workoutForm.sport = workoutForm.elements.sport.value;
-            state.workoutForm.location = workoutForm.elements.location.value;
-            state.workoutForm.level = workoutForm.elements.level.value;
-            state.workoutForm.duration = workoutForm.elements.duration.value;
-            save();
-            render();
-          };
-          workoutForm.onsubmit = event => {
-            event.preventDefault();
-            const sport = workoutForm.elements.sport.value;
-            if (paidDisciplines.has(sport) && !ownedDisciplines.has(sport)) {
-              state.feedback = inPlayApp ? 'This discipline is not unlocked on your account.' : 'Unlock this discipline before generating its workout.';
-              render();
-              return;
-            }
-            const plan = window.SportlabWorkouts.generate({
-              sport,
-              level: workoutForm.elements.level.value,
-              duration: workoutForm.elements.duration.value,
-              location: workoutForm.elements.location.value,
-              equipment: state.workoutForm.equipment
-            });
-            state.workouts.unshift({
-              id: `w-${Date.now()}`,
-              sport: plan.sport,
-              level: plan.level,
-              duration: plan.duration,
-              location: plan.location,
-              date: todayISO(),
-              estimatedMinutes: plan.estimatedMinutes,
-              sections: plan.sections
-            });
-            track('workout_generated');
+        // Quick start: every choice is one tap, and Start builds the session and begins it.
+        document.querySelectorAll('[data-pick-sport]').forEach(button => {
+          button.onclick = () => {
+            state.workoutForm.sport = button.getAttribute('data-pick-sport');
             state.feedback = '';
+            buzz();
             save();
             render();
           };
-        }
+        });
+        document.querySelectorAll('[data-pick-field]').forEach(button => {
+          button.onclick = () => {
+            state.workoutForm[button.getAttribute('data-pick-field')] = button.getAttribute('data-pick-value');
+            buzz();
+            save();
+            render();
+          };
+        });
+        const gearPanel = document.querySelector('.sl-gear');
+        if (gearPanel) gearPanel.ontoggle = () => { state.gearOpen = gearPanel.open; };
+        const quickStart = document.querySelector('[data-quick-start]');
+        if (quickStart) quickStart.onclick = () => {
+          const workout = generateAndSave();
+          if (!workout) return;
+          buzz(20);
+          render();
+          window.SportlabWellness.startSession(diaryCtx, workout);
+        };
+        const quickSave = document.querySelector('[data-quick-save]');
+        if (quickSave) quickSave.onclick = () => {
+          const workout = generateAndSave();
+          if (!workout) return;
+          state.feedback = `Saved: ${workout.sport} · ${workout.level}. Find it under Saved workouts.`;
+          render();
+          window.SportlabWellness.toast('Workout saved');
+        };
         document.querySelectorAll('[data-buy-discipline]').forEach(button => {
           button.onclick = () => { void startDisciplineCheckout(button.getAttribute('data-buy-discipline')); };
         });
@@ -1432,13 +1587,24 @@
       async function loadEntitlements() {
         const response = await fetch('/api/entitlements', { cache: 'no-store' });
         const result = await readApiResponse(response);
-        if (!response.ok || !Array.isArray(result.disciplines)) {
+        if (!response.ok || !applyEntitlements(result)) {
           throw new Error(result.error || 'Could not load your unlocked disciplines.');
         }
+      }
+
+      // The session check already includes memberships; only ask again if it did not.
+      function applyEntitlements(result) {
+        if (!result || !Array.isArray(result.disciplines)) return false;
         ownedDisciplines = new Set(result.disciplines);
         memberships = new Map((Array.isArray(result.memberships) ? result.memberships : [])
           .filter(m => m && paidDisciplines.has(m.discipline))
           .map(m => [m.discipline, { expiresAt: m.expiresAt, active: m.active === true }]));
+        // Open on a discipline they can train, rather than a locked one.
+        const current = state.workoutForm.sport;
+        if (paidDisciplines.has(current) && !ownedDisciplines.has(current) && ownedDisciplines.size) {
+          state.workoutForm.sport = workoutDisciplines.find(sport => ownedDisciplines.has(sport)) || current;
+        }
+        return true;
       }
 
       // Unlock tapped while signed out: remember it and go to payment right after sign-in.
@@ -1473,7 +1639,11 @@
           const result = await readApiResponse(response);
           if (!response.ok) throw new Error(result.error || 'Account service is unavailable.');
           accountSession = result.user;
-          if (accountSession) { await loadEntitlements(); checkContactDetails(); void window.SportlabPlan.sync(diaryCtx); }
+          if (accountSession) {
+            if (!applyEntitlements(result)) await loadEntitlements();
+            checkContactDetails(result.contact);
+            void window.SportlabPlan.sync(diaryCtx);
+          }
           else { ownedDisciplines = new Set(); memberships = new Map(); }
           if (accountSession || !(accountMessage.startsWith('Google sign-in') || accountMessage.startsWith('Sign in to unlock'))) accountMessage = '';
         } catch (error) {
@@ -1487,8 +1657,12 @@
 
       // Members give their name and phone once after signing in; the admin panel shows them.
       let contactCheckInFlight = false;
-      async function checkContactDetails() {
+      async function checkContactDetails(known) {
         if (!accountSession || contactCheckInFlight || document.getElementById('contact-gate')) return;
+        if (known && typeof known.phone === 'string') {
+          if (!known.phone) showContactGate(known.name || accountSession.name || '');
+          return;
+        }
         contactCheckInFlight = true;
         try {
           const response = await fetch('/api/profile', { cache: 'no-store' });
@@ -1587,9 +1761,9 @@
           if (!response.ok || !result.user) throw new Error(result.error || 'Could not sign in.');
           accountSession = result.user;
           accountMessage = '';
-          await loadEntitlements();
+          if (!applyEntitlements(result)) await loadEntitlements();
           render();
-          checkContactDetails();
+          checkContactDetails(result.contact);
           void window.SportlabPlan.sync(diaryCtx);
           resumePendingUnlock();
         } catch (error) {

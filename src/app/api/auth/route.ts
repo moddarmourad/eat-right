@@ -11,6 +11,8 @@ import {
   type SupabaseUser,
 } from "@/lib/server/supabase";
 import { recordAccount } from "@/lib/server/tracking";
+import { getUserMemberships } from "@/lib/server/purchases";
+import { supabaseAdminRequest } from "@/lib/server/supabase";
 import { authCallbackUrl, newPkce } from "@/lib/server/pkce";
 import { getRequestOrigin } from "@/lib/server/supabase";
 
@@ -39,6 +41,33 @@ function authSession(value: unknown): value is SupabaseSession & { user: Supabas
   );
 }
 
+interface ContactRow { full_name: string | null; phone: string | null }
+
+/**
+ * Everything the app needs when it opens, in one round trip: the user, their
+ * memberships and whether we still need their phone. Each extra part is optional,
+ * so a slow table never blocks sign-in; the app falls back to its own requests.
+ */
+async function accountPayload(user: SupabaseUser) {
+  const [memberships, contactRows] = await Promise.all([
+    getUserMemberships(user.id).catch((error) => {
+      console.error("Could not load memberships with the session.", error);
+      return null;
+    }),
+    supabaseAdminRequest<ContactRow[]>(
+      `sportlab_accounts?select=full_name,phone&user_id=eq.${encodeURIComponent(user.id)}&limit=1`
+    ).catch(() => null),
+    recordAccount(user),
+  ]);
+  return {
+    user: publicUser(user),
+    ...(memberships
+      ? { memberships, disciplines: memberships.filter((m) => m.active).map((m) => m.discipline) }
+      : {}),
+    ...(contactRows ? { contact: { name: contactRows[0]?.full_name ?? "", phone: contactRows[0]?.phone ?? "" } } : {}),
+  };
+}
+
 export async function GET(request: Request) {
   const { accessToken, refreshToken } = readSessionTokens(request);
   try {
@@ -46,8 +75,7 @@ export async function GET(request: Request) {
     if (accessToken) {
       const user = await getSupabaseUser(accessToken);
       if (user) {
-        await recordAccount(user);
-        return Response.json({ user: publicUser(user) }, { headers: noStoreHeaders() });
+        return Response.json(await accountPayload(user), { headers: noStoreHeaders() });
       }
     }
     if (!refreshToken) {
@@ -71,9 +99,8 @@ export async function GET(request: Request) {
     if (!authSession(session)) {
       throw new Error("Supabase returned an invalid refreshed session.");
     }
-    await recordAccount(session.user);
     return setSessionCookies(
-      Response.json({ user: publicUser(session.user) }, { headers: noStoreHeaders() }),
+      Response.json(await accountPayload(session.user), { headers: noStoreHeaders() }),
       session,
       request
     );
@@ -196,7 +223,7 @@ export async function POST(request: Request) {
     }
 
     if (authSession(result)) {
-      await recordAccount(result.user);
+      // recordAccount runs inside accountPayload below.
     } else if (body.mode === "signup") {
       const pending = (result.user ?? result) as { id?: string; email?: string };
       await recordAccount({ id: pending.id, email: pending.email });
@@ -215,7 +242,7 @@ export async function POST(request: Request) {
     }
 
     return setSessionCookies(
-      Response.json({ user: publicUser(result.user) }, { headers: noStoreHeaders() }),
+      Response.json(await accountPayload(result.user), { headers: noStoreHeaders() }),
       result,
       request
     );
