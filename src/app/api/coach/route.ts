@@ -76,8 +76,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const answer = await askCoach({ messages, context: contextText, today, eventIds, sports: new Set([...FREE_SPORTS, ...owned]) });
-    return Response.json({ ...answer, left }, { headers: { "Cache-Control": "no-store" } });
+    const { raw, ...answer } = await askCoach({ messages, context: contextText, today, eventIds, sports: new Set([...FREE_SPORTS, ...owned]) });
+    return Response.json({ ...answer, left, ...(operator ? { raw } : {}) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Coach failed.", error);
     const detail = operator && error instanceof Error ? { detail: error.message } : {};

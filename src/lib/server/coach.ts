@@ -17,7 +17,7 @@ export type CoachAction =
   | { kind: "log_food"; label: string; meal: string; name: string; grams: number; kcal: number; protein: number; carbs: number; fat: number }
   | { kind: "start_workout"; label: string; sport: string; duration: string; location: string; level: string };
 
-export interface CoachReply { reply: string; actions: CoachAction[]; suggestions: string[] }
+export interface CoachReply { reply: string; actions: CoachAction[]; suggestions: string[]; raw?: unknown }
 
 const EVENT_TYPES = ["walk", "workout", "meal", "shake", "water", "stretch", "sleep", "weigh", "pill", "custom"];
 const MEALS = ["Breakfast", "Lunch", "Dinner", "Snacks"];
@@ -225,6 +225,7 @@ export async function askCoach(input: {
         reply,
         actions: cleanActions(data.actions, input.today, input.eventIds, input.sports),
         suggestions: Array.isArray(data.suggestions) ? data.suggestions.map((s) => text(s, 48)).filter(Boolean).slice(0, 3) : [],
+        raw: data.actions,
       };
     },
   });
