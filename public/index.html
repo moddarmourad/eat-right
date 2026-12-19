@@ -314,6 +314,7 @@
     @media (prefers-reduced-motion: reduce) { .sl-flame-on, .sl-day-on { animation: none; } .sl-draw { animation: none; stroke-dashoffset: 0; } }
       /* Meal scan */
       .sl-scan-cta { background: linear-gradient(120deg, rgb(var(--ac-400)), rgb(var(--ac-alt)) 55%, #818cf8); color: #020617; box-shadow: 0 10px 30px -12px rgb(var(--ac-400) / .6); transition: transform .15s ease, box-shadow .15s ease; }
+      .sl-scan-locked { filter: saturate(.55) brightness(.85); }
       .sl-scan-cta:active { transform: scale(.98); }
       .sl-scan-cta:hover { box-shadow: 0 14px 36px -12px rgb(var(--ac-400) / .8); }
       .sl-scan-beam { position: absolute; left: 0; right: 0; height: 30%; top: -30%; background: linear-gradient(180deg, transparent, rgb(var(--ac-400) / .35), transparent); animation: sl-scan-sweep 1.6s ease-in-out infinite; }
@@ -763,6 +764,7 @@
           window.SportlabWellness.startSession(diaryCtx, workout);
           return true;
         },
+        goUnlock: message => goUnlock(message),
         get weights() { return state.weights; },
         get workoutDisciplines() { return workoutDisciplines; }
       };
@@ -1248,6 +1250,19 @@
         return workout;
       }
 
+      // Members-only features send people here: a paid discipline with its Unlock button, and why.
+      function goUnlock(message) {
+        if (!paidDisciplines.has(state.workoutForm.sport)) state.workoutForm.sport = 'Boxing';
+        state.activeTab = 'workouts';
+        state.feedback = message;
+        save();
+        render();
+        requestAnimationFrame(() => {
+          const target = document.querySelector('[data-buy-discipline]') || document.getElementById('workout-builder');
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      }
+
       function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (error) { /* unsupported */ } }
 
       function renderWorkoutsTab() {
@@ -1634,18 +1649,7 @@
         });
 
         const mealUnlock = document.querySelector('[data-meal-unlock]');
-        if (mealUnlock) mealUnlock.onclick = () => {
-          // Any membership includes the meal generator: show a paid discipline with its Unlock button.
-          if (!paidDisciplines.has(state.workoutForm.sport)) state.workoutForm.sport = 'Boxing';
-          state.activeTab = 'workouts';
-          state.feedback = 'Unlock any discipline to use the meal generator. It is included in every membership.';
-          save();
-          render();
-          requestAnimationFrame(() => {
-            const target = document.querySelector('[data-buy-discipline]') || document.getElementById('workout-builder');
-            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          });
-        };
+        if (mealUnlock) mealUnlock.onclick = () => goUnlock('Unlock any discipline to use the meal generator. It is included in every membership.');
         const mealForm = document.getElementById('meal-form');
         if (mealForm) mealForm.onsubmit = event => {
           event.preventDefault();

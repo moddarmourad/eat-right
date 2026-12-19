@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { scanMeal } from "@/lib/server/meal-scan";
+import { getUserEntitlements } from "@/lib/server/purchases";
 import { getAuthenticatedUser, isSameOriginRequest } from "@/lib/server/supabase";
 
 const MAX_IMAGE_CHARS = 2_500_000; // about 1.8 MB of JPEG; the app sends about 200 KB
@@ -34,6 +35,11 @@ export async function POST(request: Request) {
   }
   const user = operator ? { id: "operator" } : await getAuthenticatedUser(request).catch(() => null);
   if (!user) return Response.json({ error: "Sign in to use Meal scan." }, { status: 401 });
+  if (!operator) {
+    const owned = await getUserEntitlements(user.id).catch(() => null);
+    if (owned === null) return Response.json({ error: "Could not check your membership. Try again." }, { status: 503 });
+    if (!owned.length) return Response.json({ error: "Scan my plate is part of a Sportlab membership.", membersOnly: true }, { status: 403 });
+  }
 
   let image = "";
   try {

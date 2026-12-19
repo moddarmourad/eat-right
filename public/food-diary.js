@@ -3,7 +3,6 @@
    gives { state, save, render, esc, targets, track, todayISO }. All data stays in this browser. */
 (function () {
   const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
-  const MEAL_EMOJI = { Breakfast: '🍳', Lunch: '🥗', Dinner: '🍽️', Snacks: '🍎' };
   const MAX_RECENT = 30;
   const KEEP_DAYS = 400;
 
@@ -96,6 +95,7 @@
   function render(ctx) {
     const { state, esc, todayISO } = ctx;
     ensure(state, todayISO);
+    const isMember = !!(ctx.ownedDisciplines && ctx.ownedDisciplines.size);
     const targets = ctx.targets();
     const goal = targets ? targets : { calories: 2000, protein: 150, carbs: 200, fat: 67 };
     const entries = state.diary[state.diaryDate] || [];
@@ -120,7 +120,6 @@
       return `
         <section class="sl-meal rounded-2xl border ${isNow ? 'sl-meal-now border-cyan-400/40' : 'border-slate-800'} bg-slate-900 overflow-hidden" aria-labelledby="meal-${meal}">
           <div class="flex items-center gap-3 px-4 py-3">
-            <span class="sl-meal-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg" aria-hidden="true">${MEAL_EMOJI[meal]}</span>
             <div class="min-w-0 flex-1">
               <h3 id="meal-${meal}" class="font-display text-base font-bold text-white leading-tight">${meal}${isNow ? ' <span class="ml-1 rounded-full bg-cyan-400/15 px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wider text-cyan-300">Now</span>' : ''}</h3>
               <p class="text-xs text-slate-400 tabular-nums">${items.length ? `${fmtInt(sub.kcal)} kcal · P ${fmtInt(sub.protein)} · C ${fmtInt(sub.carbs)} · F ${fmtInt(sub.fat)}` : 'Nothing yet'}</p>
@@ -186,11 +185,11 @@
           </div>
         </div>
 
-        ${scanEnabled ? `<button type="button" data-meal-scan class="sl-scan-cta flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left">
+        ${scanEnabled ? `<button type="button" data-meal-scan class="sl-scan-cta ${isMember ? '' : 'sl-scan-locked'} flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left">
           <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-950/30 text-2xl" aria-hidden="true">📸</span>
           <span class="min-w-0 flex-1">
-            <span class="block text-base font-bold leading-tight">Scan my plate</span>
-            <span class="block text-xs opacity-80">Snap a photo · every food and its macros, in seconds</span>
+            <span class="block text-base font-bold leading-tight">Scan my plate${isMember ? '' : ' <span class="ml-1 rounded-full bg-slate-950/30 px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide">🔒 Members</span>'}</span>
+            <span class="block text-xs opacity-80">${isMember ? 'Snap a photo · every food and its macros, in seconds' : 'Included with any membership · AED 50 / month'}</span>
           </span>
           <span class="text-xl font-bold" aria-hidden="true">›</span>
         </button>` : ''}
@@ -855,7 +854,6 @@
 
   /* ---------- Meal scan: photo of a plate -> every food, matched to the database, editable before logging ---------- */
 
-  const TYPE_EMOJI = { protein: '🍗', grain: '🍚', vegetable: '🥦', fruit: '🍓', dairy: '🧀', fat: '🫒', sauce: '🥣', drink: '🥤', dessert: '🍰', 'mixed dish': '🍲', snack: '🥨', other: '🍽️' };
   let scan = null; // { items, meal, time, photo }
   let scanEnabled = false;
   let scanChecked = false;
@@ -1030,7 +1028,6 @@
     return `
       <li class="sl-scan-item rounded-2xl border ${item.include ? 'border-slate-800 bg-slate-950' : 'border-slate-800/60 bg-slate-950/40 opacity-60'} p-3" data-scan-item="${index}">
         <div class="flex items-start gap-3">
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-lg" aria-hidden="true">${TYPE_EMOJI[item.type] || '🍽️'}</span>
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="text-sm font-bold text-white">${esc_(item.name)}</span>
@@ -1327,7 +1324,13 @@
     });
     checkScan(ctx);
     document.querySelectorAll('[data-meal-scan]').forEach(button => {
-      button.onclick = () => pickPhoto(ctx, logMeal());
+      button.onclick = () => {
+        if (!ctx.ownedDisciplines || !ctx.ownedDisciplines.size) {
+          ctx.goUnlock('Unlock any discipline to use Scan my plate. It is included in every membership, with the AI coach and meal generator.');
+          return;
+        }
+        pickPhoto(ctx, logMeal());
+      };
     });
     const recents = recentLogs(state, todayISO);
     document.querySelectorAll('[data-log-again]').forEach(button => {
