@@ -1,12 +1,12 @@
+import { connection } from "next/server";
 import { supabaseAdminRequest } from "@/lib/server/supabase";
-
-export const dynamic = "force-dynamic";
 
 /**
  * For uptime monitors: 200 with "status: ok" when the app and its database both answer,
  * 503 otherwise. Reveals nothing beyond up or down.
  */
 export async function GET() {
+  await connection(); // always check live, never serve a cached answer
   const headers = { "Cache-Control": "no-store" };
   try {
     await Promise.race([
