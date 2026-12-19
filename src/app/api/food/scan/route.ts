@@ -57,3 +57,9 @@ export async function POST(request: Request) {
     return Response.json({ error: "Meal scan is unavailable right now. Try again in a moment." }, { status: 503 });
   }
 }
+
+/** Whether Meal scan is switched on, so the app only shows the button when it works. */
+export async function GET() {
+  const enabled = !!(process.env.GEMINI_API_KEY || process.env.AI_GATEWAY_API_KEY_VERIFIED);
+  return Response.json({ enabled }, { headers: { "Cache-Control": "public, max-age=60, s-maxage=300" } });
+}

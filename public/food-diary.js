@@ -186,17 +186,17 @@
           </div>
         </div>
 
-        <button type="button" data-meal-scan class="sl-scan-cta flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left">
+        ${scanEnabled ? `<button type="button" data-meal-scan class="sl-scan-cta flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left">
           <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-950/30 text-2xl" aria-hidden="true">📸</span>
           <span class="min-w-0 flex-1">
             <span class="block text-base font-bold leading-tight">Scan my plate</span>
             <span class="block text-xs opacity-80">Snap a photo · every food and its macros, in seconds</span>
           </span>
           <span class="text-xl font-bold" aria-hidden="true">›</span>
-        </button>
+        </button>` : ''}
         <div class="grid grid-cols-4 gap-2" role="group" aria-label="Log quickly">
           <button type="button" data-food-quick="search" class="sl-action"><span aria-hidden="true">🔍</span>Search</button>
-          <button type="button" data-food-quick="scan" class="sl-action"><span aria-hidden="true">📷</span>Scan</button>
+          <button type="button" data-food-quick="scan" class="sl-action"><span aria-hidden="true">🏷️</span>Barcode</button>
           <button type="button" data-food-quick="quick" class="sl-action"><span aria-hidden="true">✏️</span>Calories</button>
           <button type="button" data-water="250" class="sl-action sl-action-water"><span aria-hidden="true">💧</span><span class="tabular-nums">${water ? `${Number((water / 1000).toFixed(2))} L` : '+250 ml'}</span></button>
         </div>
@@ -856,6 +856,15 @@
 
   const TYPE_EMOJI = { protein: '🍗', grain: '🍚', vegetable: '🥦', fruit: '🍓', dairy: '🧀', fat: '🫒', sauce: '🥣', drink: '🥤', dessert: '🍰', 'mixed dish': '🍲', snack: '🥨', other: '🍽️' };
   let scan = null; // { items, meal, time, photo }
+  let scanEnabled = false;
+  let scanChecked = false;
+  function checkScan(ctx) {
+    if (scanChecked) return;
+    scanChecked = true;
+    fetch('/api/food/scan').then(r => r.json()).then(data => {
+      if (data && data.enabled) { scanEnabled = true; if (document.getElementById('diary-title') && !sheet) ctx.render(); }
+    }).catch(() => { scanChecked = false; });
+  }
 
   function pickPhoto(ctx, meal) {
     const input = document.createElement('input');
@@ -1315,6 +1324,7 @@
     document.querySelectorAll('[data-food-quick]').forEach(button => {
       button.onclick = () => openSheet(ctx, logMeal(), null, button.getAttribute('data-food-quick'));
     });
+    checkScan(ctx);
     document.querySelectorAll('[data-meal-scan]').forEach(button => {
       button.onclick = () => pickPhoto(ctx, logMeal());
     });
