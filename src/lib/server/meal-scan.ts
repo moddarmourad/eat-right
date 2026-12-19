@@ -288,12 +288,15 @@ export function pickMatch(candidates: Food[], item: SeenItem): Food | null {
     const name = words(`${food.name} ${food.brand}`);
     const overlap = name.filter((w) => seen.has(w)).length + name.filter((w) => main.has(w)).length;
     const kcal = food.per100g.kcal;
-    const off = est > 0 && kcal > 0 ? Math.abs(kcal - est) / Math.max(est, 40) : 0;
+    // A 0 kcal row (e.g. a "zero sugar" drink) against a real estimate is as far off as it gets.
+    const off = est > 0 ? Math.abs(kcal - est) / Math.max(est, 40) : 0;
     const verified = food.source === "USDA" || food.source === "Sportlab";
     const score = overlap * 2 + (verified ? 1.5 : 0) - Math.min(off, 2) * 2.5 - rank * 0.25 - (name.length > 8 ? 0.5 : 0);
     return { food, overlap, off, score };
   });
-  const hitsMain = (food: Food) => words(`${food.name} ${food.brand}`).some((w) => main.has(w));
+  // Most of the food's own name must appear: "Garlic sauce" is not "Garlic hummus".
+  const need = Math.min(2, main.size);
+  const hitsMain = (food: Food) => new Set(words(`${food.name} ${food.brand}`).filter((w) => main.has(w))).size >= need;
   let usable = scored.filter((row) => row.overlap > 0 && row.off <= 0.6);
   if (main.size) usable = usable.filter((row) => hitsMain(row.food)); // never e.g. "Tomato sauce" for a salad
   if (!usable.length) return null; // nothing trustworthy: keep the photo estimate
