@@ -49,7 +49,7 @@ Actions (the app shows each as a card with an Apply button; nothing changes unti
 - log_food: add food to today's diary. meal is Breakfast, Lunch, Dinner or Snacks; grams is the whole portion; kcal, protein, carbs and fat are totals for that portion (realistic estimates).
 - start_workout: build and open a guided session now. sport must be one they own or a free one (Weightlifting, HIIT); duration is 20 min, 30 min, 45 min or 60 min; location Home or Gym; level Beginner, Intermediate or Advanced.
 - label: a short button text, for example "Move Boxing to 7:00 AM tomorrow".
-- Every action object has all fields. Fill the ones its kind uses; for the rest use "" for text, 0 for numbers, false for permanent and [] for days.
+- Every action object has all fields. Fill the ones its kind uses; for the rest use "none" for choice fields (type, meal, sport, duration, location, level), "" for other text, 0 for numbers, false for permanent and [] for days.
 - Dates must be today or within the next 14 days.
 
 "suggestions": up to 3 very short follow-up questions the member might tap next (under 40 characters each).`;
@@ -66,7 +66,7 @@ const SCHEMA = {
           kind: { type: "STRING", enum: ["add_event", "move_event", "skip_event", "log_food", "start_workout"] },
           label: { type: "STRING" },
           eventId: { type: "STRING" },
-          type: { type: "STRING", enum: [...EVENT_TYPES, ""] },
+          type: { type: "STRING", enum: [...EVENT_TYPES, "none"] },
           title: { type: "STRING" },
           time: { type: "STRING", description: "New time HH:MM 24-hour. Required for add_event and move_event" },
           minutes: { type: "NUMBER" },
@@ -76,17 +76,17 @@ const SCHEMA = {
           toDate: { type: "STRING", description: "move_event: YYYY-MM-DD of the new day (from DATES)" },
           permanent: { type: "BOOLEAN", description: "move_event: true only if the member wants it changed every week" },
           days: { type: "ARRAY", items: { type: "INTEGER" } },
-          meal: { type: "STRING", enum: [...MEALS, ""] },
+          meal: { type: "STRING", enum: [...MEALS, "none"] },
           name: { type: "STRING" },
           grams: { type: "NUMBER" },
           kcal: { type: "NUMBER" },
           protein: { type: "NUMBER" },
           carbs: { type: "NUMBER" },
           fat: { type: "NUMBER" },
-          sport: { type: "STRING", enum: [...SPORTS, ""] },
-          duration: { type: "STRING", enum: [...DURATIONS, ""] },
-          location: { type: "STRING", enum: ["Home", "Gym", ""] },
-          level: { type: "STRING", enum: [...LEVELS, ""] },
+          sport: { type: "STRING", enum: [...SPORTS, "none"] },
+          duration: { type: "STRING", enum: [...DURATIONS, "none"] },
+          location: { type: "STRING", enum: ["Home", "Gym", "none"] },
+          level: { type: "STRING", enum: [...LEVELS, "none"] },
         },
         // Every field is required (empty when unused): optional fields were often left out.
         required: ["kind", "label", "eventId", "type", "title", "time", "minutes", "remind", "date", "fromDate", "toDate", "permanent", "days", "meal", "name", "grams", "kcal", "protein", "carbs", "fat", "sport", "duration", "location", "level"],
