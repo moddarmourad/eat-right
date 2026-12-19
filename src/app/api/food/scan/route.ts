@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { scanMeal } from "@/lib/server/meal-scan";
 import { getAuthenticatedUser, isSameOriginRequest } from "@/lib/server/supabase";
 
@@ -17,11 +18,21 @@ function overLimit(userId: string): boolean {
   return entry.count > DAILY_LIMIT;
 }
 
+/** Server-side health test with the cron secret (the same one Vercel's scheduler uses). */
+function isOperator(request: Request): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  const given = Buffer.from(request.headers.get("authorization") ?? "");
+  const expected = Buffer.from(`Bearer ${secret}`);
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
 export async function POST(request: Request) {
-  if (!isSameOriginRequest(request)) {
+  const operator = isOperator(request);
+  if (!operator && !isSameOriginRequest(request)) {
     return Response.json({ error: "Request origin is not allowed." }, { status: 403 });
   }
-  const user = await getAuthenticatedUser(request).catch(() => null);
+  const user = operator ? { id: "operator" } : await getAuthenticatedUser(request).catch(() => null);
   if (!user) return Response.json({ error: "Sign in to use Meal scan." }, { status: 401 });
 
   let image = "";
