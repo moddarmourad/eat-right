@@ -4,7 +4,7 @@
  * - Static files (scripts, icons, styles, fonts): serve cached copy, refresh in the background.
  * - Account, payment and other /api/ calls are never cached.
  */
-const VERSION = 'sportlab-v19';
+const VERSION = 'sportlab-v20';
 const APP_SHELL = [
   '/',
   '/workout-generator.js',
@@ -12,6 +12,7 @@ const APP_SHELL = [
   '/food-diary.js',
   '/wellness.js',
   '/friends.js',
+  '/planner.js',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -72,13 +73,28 @@ self.addEventListener('fetch', event => {
   );
 });
 
+// Plan reminders sent by the server (walks, meals, workouts).
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (error) { data = { body: event.data && event.data.text() }; }
+  event.waitUntil(self.registration.showNotification(data.title || 'Sportlab', {
+    body: data.body || 'Time for the next item in your plan.',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/maskable-192.png',
+    tag: data.tag || 'sportlab',
+    renotify: true,
+    vibrate: [120, 60, 120],
+    data: { url: data.url || '/?tab=plan' }
+  }));
+});
+
 // Tapping a reminder notification opens (or focuses) Sportlab.
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const target = (event.notification.data && event.notification.data.url) || '/';
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
     const open = windows.find(client => new URL(client.url).origin === self.location.origin);
-    if (open) return open.focus();
+    if (open) { open.focus(); return open.navigate ? open.navigate(target).catch(() => {}) : undefined; }
     return self.clients.openWindow(target);
   }));
 });

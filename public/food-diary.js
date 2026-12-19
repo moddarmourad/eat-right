@@ -83,8 +83,8 @@
       <svg viewBox="0 0 132 132" class="sl-ring" aria-hidden="true">
         <defs>
           <linearGradient id="sl-ring-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="${over ? '#fb7185' : '#67e8f9'}"/>
-            <stop offset="100%" stop-color="${over ? '#f43f5e' : '#0ea5e9'}"/>
+            <stop offset="0%" style="stop-color:${over ? '#fb7185' : 'rgb(var(--ac-300))'}"/>
+            <stop offset="100%" style="stop-color:${over ? '#f43f5e' : 'rgb(var(--ac-alt))'}"/>
           </linearGradient>
         </defs>
         <circle cx="66" cy="66" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="12"/>
