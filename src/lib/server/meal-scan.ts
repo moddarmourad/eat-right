@@ -234,32 +234,45 @@ export function pickMatch(candidates: Food[], item: SeenItem): Food | null {
     .map((food) => food.per100g.kcal).sort((a, b) => a - b);
   const median = named.length ? named[Math.floor(named.length / 2)] : 0;
   const est = item.estimate.kcal > 0 && median > 0 ? (item.estimate.kcal + median) / 2 : item.estimate.kcal || median;
+  const main = new Set(words(item.name)); // the food's own name counts more than search details
   const scored = pool.map((food, rank) => {
     const name = words(`${food.name} ${food.brand}`);
-    const overlap = name.filter((w) => seen.has(w)).length;
+    const overlap = name.filter((w) => seen.has(w)).length + name.filter((w) => main.has(w)).length;
     const kcal = food.per100g.kcal;
     const off = est > 0 && kcal > 0 ? Math.abs(kcal - est) / Math.max(est, 40) : 0;
     const verified = food.source === "USDA" || food.source === "Sportlab";
     const score = overlap * 2 + (verified ? 1.5 : 0) - Math.min(off, 2) * 2.5 - rank * 0.25 - (name.length > 8 ? 0.5 : 0);
     return { food, overlap, off, score };
   });
-  const usable = scored.filter((row) => row.overlap > 0 && row.off <= 0.6);
+  const hitsMain = (food: Food) => words(`${food.name} ${food.brand}`).some((w) => main.has(w));
+  let usable = scored.filter((row) => row.overlap > 0 && row.off <= 0.6);
+  if (main.size) usable = usable.filter((row) => hitsMain(row.food)); // never e.g. "Tomato sauce" for a salad
   if (!usable.length) return null; // nothing trustworthy: keep the photo estimate
   usable.sort((a, b) => b.score - a.score);
   return usable[0].food;
 }
 
-async function matchItem(item: SeenItem): Promise<ScannedItem> {
-  let candidates: Food[] = [];
+async function search(query: string): Promise<Food[]> {
   try {
-    candidates = (await Promise.race([
-      searchFoods(item.search),
+    return (await Promise.race([
+      searchFoods(query),
       new Promise<Food[]>((_, reject) => setTimeout(() => reject(new Error("Food search timed out.")), 9000)),
     ])).slice(0, 8);
   } catch (error) {
     console.error("Meal scan could not search a food.", error);
+    return [];
   }
-  const match = pickMatch(candidates, item);
+}
+
+async function matchItem(item: SeenItem): Promise<ScannedItem> {
+  let candidates = await search(item.search);
+  let match = pickMatch(candidates, item);
+  if (!match && item.name.toLowerCase() !== item.search.toLowerCase()) {
+    // The detailed query missed: try the plain name before falling back to the photo estimate.
+    const more = await search(item.name);
+    candidates = [...more, ...candidates.filter((c) => !more.some((m) => m.id === c.id))].slice(0, 8);
+    match = pickMatch(candidates, item);
+  }
   const rest = candidates.filter((food) => food !== match).slice(0, 5);
   return { ...item, match, candidates: match ? [match, ...rest] : rest };
 }
