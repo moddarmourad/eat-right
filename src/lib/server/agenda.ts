@@ -4,7 +4,7 @@ export const AGENDA_TYPES = ["walk", "workout", "meal", "shake", "water", "stret
 export type AgendaType = (typeof AGENDA_TYPES)[number];
 
 export interface AgendaEvent {
-  id: string; type: AgendaType; title: string; time: string; minutes: number; days: number[]; remind: number; on: boolean;
+  id: string; type: AgendaType; title: string; time: string; minutes: number; days: number[]; remind: number; on: boolean; date?: string;
 }
 
 const EMOJI: Record<AgendaType, string> = {
@@ -23,7 +23,8 @@ export function cleanEvents(input: unknown): AgendaEvent[] {
     const title = typeof e.title === "string" ? e.title.replace(/[<>]/g, "").trim().slice(0, 40) : "";
     const minutes = Number.isFinite(Number(e.minutes)) ? Math.min(600, Math.max(0, Math.round(Number(e.minutes)))) : 0;
     const remind = Number.isFinite(Number(e.remind)) ? Math.min(120, Math.max(-1, Math.round(Number(e.remind)))) : -1;
-    return [{ id, type, title: title || type, time, minutes, days, remind, on: e.on !== false }];
+    const date = typeof e.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : undefined;
+    return [{ id, type, title: title || type, time, minutes, days, remind, on: e.on !== false, ...(date ? { date } : {}) }];
   });
 }
 
@@ -76,7 +77,8 @@ export function dueNotifications(events: AgendaEvent[], done: Record<string, Rec
   for (const [offset, date] of [[0, now.date], [1, addDays(now.date, 1)]] as const) {
     const weekday = (now.weekday + offset) % 7;
     for (const e of events) {
-      if (!e.on || e.remind < 0 || !e.days.includes(weekday)) continue;
+      if (!e.on || e.remind < 0) continue;
+      if (e.date ? e.date !== date : !e.days.includes(weekday)) continue;
       const [h, m] = e.time.split(":").map(Number);
       const fireAt = offset * 1440 + h * 60 + m - e.remind;
       if (!(fireAt > now.minute - windowMin && fireAt <= now.minute)) continue;

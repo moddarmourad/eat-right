@@ -65,14 +65,21 @@
     if (!Array.isArray(ag.events)) ag.events = [];
     ag.events = ag.events.filter(e => e && TYPES[e.type] && /^\d{2}:\d{2}$/.test(e.time) && Array.isArray(e.days));
     if (!ag.done || typeof ag.done !== 'object' || Array.isArray(ag.done)) ag.done = {};
+    if (!ag.skip || typeof ag.skip !== 'object' || Array.isArray(ag.skip)) ag.skip = {};
     const oldest = shift(todayISO(), -120);
     Object.keys(ag.done).forEach(k => { if (k < oldest) delete ag.done[k]; });
+    const yesterday = shift(todayISO(), -1);
+    Object.keys(ag.skip).forEach(k => { if (k < yesterday) delete ag.skip[k]; });
+    ag.events = ag.events.filter(e => !e.date || (/^\d{4}-\d{2}-\d{2}$/.test(e.date) && e.date >= oldest));
     if (!selected) selected = todayISO();
   }
 
   function eventsOn(state, iso) {
     const wd = dateOf(iso).getDay();
-    return state.agenda.events.filter(e => e.on !== false && e.days.includes(wd)).sort((a, b) => toMin(a.time) - toMin(b.time));
+    const skipped = (state.agenda.skip && state.agenda.skip[iso]) || {};
+    return state.agenda.events
+      .filter(e => e.on !== false && !skipped[e.id] && (e.date ? e.date === iso : e.days.includes(wd)))
+      .sort((a, b) => toMin(a.time) - toMin(b.time));
   }
   function isDone(state, iso, id) { return !!(state.agenda.done[iso] && state.agenda.done[iso][id]); }
   function dayScore(state, iso) {
@@ -135,8 +142,12 @@
     const a = ctx.state.agenda;
     if (!ctx.user) return;
     const today = ctx.todayISO();
+    // The server only needs to know what not to remind about: items done or skipped.
     const done = {};
-    [today, shift(today, -1)].forEach(d => { if (a.done[d]) done[d] = a.done[d]; });
+    [shift(today, -1), today, shift(today, 1)].forEach(d => {
+      const merged = Object.assign({}, a.done[d] || {}, (a.skip && a.skip[d]) || {});
+      if (Object.keys(merged).length) done[d] = merged;
+    });
     try {
       await fetch('/api/agenda', {
         method: 'PUT',
@@ -338,7 +349,7 @@
             <span class="text-xl" aria-hidden="true">${T.emoji}</span>
             <span class="min-w-0">
               <span class="block truncate text-sm font-semibold text-white">${esc(e.title)}</span>
-              <span class="block truncate text-[11px] text-slate-400">${e.minutes ? `${e.type === 'sleep' ? `${Math.round(e.minutes / 60)} h` : `${e.minutes} min`}` : T.label}${e.remind != null && e.remind >= 0 ? ` · 🔔 ${e.remind ? `${e.remind} min before` : 'on time'}` : ''}${live ? ' · <b class="text-cyan-300">now</b>' : ''}</span>
+              <span class="block truncate text-[11px] text-slate-400">${e.minutes ? `${e.type === 'sleep' ? `${Math.round(e.minutes / 60)} h` : `${e.minutes} min`}` : T.label}${e.remind != null && e.remind >= 0 ? ` · 🔔 ${e.remind ? `${e.remind} min before` : 'on time'}` : ''}${e.date ? ' · one-time' : ''}${live ? ' · <b class="text-cyan-300">now</b>' : ''}</span>
             </span>
           </button>
           ${selected <= today ? `<button type="button" data-plan-done="${esc(e.id)}" data-date="${selected}" aria-pressed="${done}" aria-label="${done ? 'Mark not done' : 'Mark done'}: ${esc(e.title)}" class="sl-check">${done ? '✓' : ''}</button>` : ''}
@@ -410,6 +421,8 @@
           </button>`}
       </section>
 
+      ${window.SportlabCoach ? window.SportlabCoach.card(ctx) : ''}
+
       <section class="sl-card rounded-3xl border border-slate-800 bg-slate-900 p-4 sm:p-5 space-y-4" aria-labelledby="plan-cal-title">
         <div class="flex items-center justify-between gap-2">
           <h2 id="plan-cal-title" class="font-display text-xl font-bold text-white">My calendar</h2>
@@ -480,7 +493,8 @@
             </select>
           </label>
         </div>
-        <fieldset>
+        ${e.date ? `<p class="rounded-xl border border-slate-800 bg-slate-950 px-3 py-2.5 text-xs text-slate-300">📌 One-time: ${dateOf(e.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>` : ''}
+        <fieldset ${e.date ? 'hidden' : ''}>
           <legend class="text-xs text-slate-400">Repeat on</legend>
           <div class="mt-2 grid grid-cols-7 gap-1.5">
             ${WEEK.map(d => `<label class="sl-daypick"><input type="checkbox" name="days" value="${d}" ${e.days.includes(d) ? 'checked' : ''} class="sr-only"><span>${DAY_SHORT[d].slice(0, 2)}</span></label>`).join('')}
@@ -523,7 +537,7 @@
     };
     form.onsubmit = ev => {
       ev.preventDefault();
-      const days = [...form.querySelectorAll('input[name=days]:checked')].map(i => Number(i.value));
+      const days = e.date ? [dateOf(e.date).getDay()] : [...form.querySelectorAll('input[name=days]:checked')].map(i => Number(i.value));
       if (!days.length) { form.querySelector('fieldset').classList.add('sl-shake'); return; }
       const type = form.elements.type.value;
       const next = {
@@ -531,7 +545,8 @@
         title: form.elements.title.value.trim().slice(0, 40) || TYPES[type].label,
         time: form.elements.time.value || e.time,
         minutes: Number(form.elements.minutes.value) || 0,
-        days, remind: Number(form.elements.remind.value), on: true
+        days, remind: Number(form.elements.remind.value), on: true,
+        ...(e.date ? { date: e.date } : {})
       };
       const i = state.agenda.events.findIndex(x => x.id === e.id);
       if (i >= 0) state.agenda.events[i] = next; else state.agenda.events.push(next);
@@ -622,6 +637,8 @@
       if (mins <= 0) ctx.render(); else el.textContent = inWords(mins);
     }, 30000);
 
+    if (window.SportlabCoach) window.SportlabCoach.bind(ctx);
+
     // Members who already turned notifications on: keep the server copy fresh once per visit.
     if (state.agenda.push && !bind.synced) { bind.synced = true; syncSoon(ctx); }
   }
@@ -645,5 +662,36 @@
     } catch (error) { /* offline: keep the local plan */ }
   }
 
-  window.SportlabPlanner = { render, bind, load, ensure, TYPES };
+  /* ---------- changes made by the AI coach (always after the member taps Apply) ---------- */
+  const api = {
+    eventsOn: (state, iso) => eventsOn(state, iso),
+    fmtTime,
+    newId,
+    add(ctx, item) {
+      ensure(ctx.state, ctx.todayISO);
+      const e = Object.assign({ id: newId(), minutes: 0, remind: 0, on: true }, item);
+      if (e.date) e.days = [dateOf(e.date).getDay()];
+      ctx.state.agenda.events.push(e);
+      if (!ctx.state.agenda.setup) { ctx.state.agenda.setup = true; ctx.state.agenda.since = ctx.todayISO(); }
+      ctx.save(); syncSoon(ctx);
+      return e;
+    },
+    update(ctx, id, patch) {
+      const e = ctx.state.agenda.events.find(x => x.id === id);
+      if (!e) return null;
+      Object.assign(e, patch);
+      if (e.date) e.days = [dateOf(e.date).getDay()];
+      ctx.save(); syncSoon(ctx);
+      return e;
+    },
+    skip(ctx, id, iso) {
+      ensure(ctx.state, ctx.todayISO);
+      const day = ctx.state.agenda.skip[iso] || (ctx.state.agenda.skip[iso] = {});
+      day[id] = true;
+      ctx.save(); syncSoon(ctx);
+    },
+    find: (state, id) => (state.agenda && Array.isArray(state.agenda.events) ? state.agenda.events.find(x => x.id === id) : null)
+  };
+
+  window.SportlabPlanner = { render, bind, load, ensure, TYPES, api };
 })();

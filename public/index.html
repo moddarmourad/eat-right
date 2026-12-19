@@ -324,6 +324,25 @@
       /* Plan tab */
       .sl-plan-hero { background: radial-gradient(520px 260px at 100% 0%, rgb(var(--ac-400) / .14), transparent 70%), rgb(15 23 42) !important; }
       .sl-nextup { color: #020617; background: radial-gradient(200px 160px at 100% 0%, rgba(255,255,255,.22), transparent 70%), linear-gradient(135deg, rgb(var(--ac-300)), rgb(var(--ac-400)) 45%, rgb(var(--ac-alt))); box-shadow: 0 14px 34px -14px rgb(var(--ac-400) / .8); }
+      /* AI coach */
+      .sl-coach-card { background: radial-gradient(420px 200px at 0% 0%, rgb(var(--ac-400) / .12), transparent 70%), rgb(15 23 42); }
+      .sl-coach-avatar { display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; flex-shrink: 0; border-radius: 16px; font-size: 22px; background: linear-gradient(135deg, rgb(var(--ac-300)), rgb(var(--ac-400)) 45%, rgb(var(--ac-alt))); box-shadow: 0 8px 20px -8px rgb(var(--ac-400) / .8); }
+      .sl-coach-avatar-sm { width: 38px; height: 38px; border-radius: 13px; font-size: 18px; }
+      .sl-coach-chip { border-radius: 999px; border: 1px solid rgb(var(--ac-400) / .35); background: rgb(var(--ac-400) / .08); padding: 7px 12px; font-size: 13px; font-weight: 600; color: rgb(var(--ac-200)); text-align: left; }
+      .sl-coach-chip:active { transform: scale(.97); }
+      .sl-coach-sheet { height: min(88vh, 760px); height: min(88dvh, 760px); }
+      .sl-bubble { max-width: 86%; width: fit-content; border-radius: 20px; padding: 10px 14px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+      .sl-bubble-coach { background: rgb(2 6 23); border: 1px solid rgba(148,163,184,.14); color: #e2e8f0; border-bottom-left-radius: 6px; }
+      .sl-bubble-user { margin-left: auto; color: #020617; font-weight: 500; background: linear-gradient(135deg, rgb(var(--ac-300)), rgb(var(--ac-400))); border-bottom-right-radius: 6px; }
+      .sl-bubble-error { border-color: rgba(251,113,133,.4); color: #fecdd3; }
+      .sl-bubble b { color: #fff; }
+      .sl-coach-action { display: flex; align-items: center; gap: 10px; max-width: 92%; border-radius: 16px; border: 1px solid rgb(var(--ac-400) / .35); background: rgb(var(--ac-400) / .07); padding: 9px 10px 9px 12px; }
+      .sl-coach-action-done { border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.06); }
+      .sl-typing { display: inline-flex; gap: 4px; padding: 4px 0; }
+      .sl-typing i { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--ac-300)); animation: sl-typing 1s infinite ease-in-out; }
+      .sl-typing i:nth-child(2) { animation-delay: .15s; } .sl-typing i:nth-child(3) { animation-delay: .3s; }
+      @keyframes sl-typing { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+      @media (prefers-reduced-motion: reduce) { .sl-typing i { animation: none; opacity: .7; } }
       .sl-time { color-scheme: dark; min-width: 0; }
       .sl-time::-webkit-calendar-picker-indicator { display: none; }
       .sl-time::-webkit-datetime-edit { padding: 0; }
@@ -572,6 +591,7 @@
   <script src="/wellness.js"></script>
   <script src="/friends.js"></script>
   <script src="/planner.js"></script>
+  <script src="/coach.js"></script>
   <script>
     (function () {
       const STORAGE_KEY = 'sportlab_allinone_v2';
@@ -727,7 +747,24 @@
             if (field) field.focus({ preventScroll: true });
           }
         },
-        inPlayApp
+        inPlayApp,
+        // Used by the AI coach: build a session with these picks and open the guided player.
+        startWorkout: picks => {
+          const form = state.workoutForm;
+          if (picks && workoutDisciplines.includes(picks.sport)) form.sport = picks.sport;
+          if (picks && ['20 min', '30 min', '45 min', '60 min'].includes(picks.duration)) form.duration = picks.duration;
+          if (picks && ['Home', 'Gym'].includes(picks.location)) form.location = picks.location;
+          if (picks && ['Beginner', 'Intermediate', 'Advanced'].includes(picks.level)) form.level = picks.level;
+          const workout = generateAndSave();
+          if (!workout) return false;
+          state.activeTab = 'workouts';
+          save();
+          render();
+          window.SportlabWellness.startSession(diaryCtx, workout);
+          return true;
+        },
+        get weights() { return state.weights; },
+        get workoutDisciplines() { return workoutDisciplines; }
       };
 
       function todayISO() {

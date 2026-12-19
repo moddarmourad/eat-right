@@ -436,7 +436,8 @@
     'Open Food Facts': ['Label', 'text-slate-400'],
     Community: ['Community', 'text-amber-300'],
     Custom: ['Yours', 'text-amber-300'],
-    Estimate: ['Photo estimate', 'text-amber-300']
+    Estimate: ['Photo estimate', 'text-amber-300'],
+    Coach: ['Coach estimate', 'text-amber-300']
   };
 
   // Branded rows from Sportlab are typical label values, not recipe averages.
