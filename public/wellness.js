@@ -804,7 +804,7 @@
     const badge = (icon, small, big) => `
       <span class="sl-store inline-flex items-center gap-2.5 rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 py-2">
         ${icon}
-        <span class="leading-tight text-left"><span class="block text-[10px] uppercase tracking-wider text-slate-400">${small}</span><span class="block text-sm font-semibold text-white">${big}</span></span>
+        <span class="leading-tight text-left"><span class="block text-[11px] uppercase tracking-wider text-slate-400">${small}</span><span class="block text-sm font-semibold text-white">${big}</span></span>
       </span>`;
     const play = '<svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5v17l9-8.5z" style="fill:rgb(var(--ac-400))"/><path d="M4 3.5 16.5 10 13 12z" fill="#67e8f9"/><path d="M4 20.5 16.5 14 13 12z" fill="#0ea5e9"/><path d="m16.5 10 3.5 2-3.5 2-3.5-2z" fill="#a5f3fc"/></svg>';
     const apple = '<svg class="w-5 h-5 text-slate-100" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.9-.9-3.1-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.2.8 1.1 1.7 2.3 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.2.9-1.3 1.3-2.5 1.3-2.6 0 0-2.4-.9-2.4-3.7zM14.2 5.6c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg>';
