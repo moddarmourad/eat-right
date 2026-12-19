@@ -70,10 +70,10 @@ const SCHEMA = {
           time: { type: "STRING" },
           minutes: { type: "NUMBER" },
           remind: { type: "NUMBER" },
-          date: { type: "STRING" },
-          fromDate: { type: "STRING" },
-          toDate: { type: "STRING" },
-          permanent: { type: "BOOLEAN" },
+          date: { type: "STRING", description: "YYYY-MM-DD from DATES: the day for add_event (one-time) or skip_event" },
+          fromDate: { type: "STRING", description: "move_event: YYYY-MM-DD of the occurrence being moved (from DATES)" },
+          toDate: { type: "STRING", description: "move_event: YYYY-MM-DD of the new day (from DATES)" },
+          permanent: { type: "BOOLEAN", description: "move_event: true only if the member wants it changed every week" },
           days: { type: "ARRAY", items: { type: "INTEGER" } },
           meal: { type: "STRING", enum: MEALS },
           name: { type: "STRING" },
@@ -181,6 +181,15 @@ function repairJSON(raw: string): unknown {
   }
 }
 
+/** Today and the next 7 days with weekday names, so the model never has to work out dates. */
+function upcoming(today: string): string {
+  return Array.from({ length: 8 }, (_, i) => {
+    const iso = addDays(today, i);
+    const weekday = new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+    return `${i === 0 ? "today" : i === 1 ? "tomorrow" : weekday} = ${iso} (${weekday})`;
+  }).join("; ");
+}
+
 export async function askCoach(input: {
   messages: ChatMessage[];
   context: string;
@@ -202,7 +211,7 @@ export async function askCoach(input: {
   if (!turns.length || turns[turns.length - 1].role !== "user") throw new Error("The last message must be the member's.");
 
   return geminiJSON(key, {
-    system: `${SYSTEM}\n\nMEMBER DATA (JSON):\n${input.context}`,
+    system: `${SYSTEM}\n\nDATES (use these exact values): ${upcoming(input.today)}\n\nMEMBER DATA (JSON):\n${input.context}`,
     contents: turns,
     schema: SCHEMA,
     temperature: 0.6,
