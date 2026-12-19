@@ -304,6 +304,19 @@
     @keyframes sl-draw-line { to { stroke-dashoffset: 0; } }
     @media (prefers-reduced-motion: reduce) { .sl-flame-on, .sl-day-on { animation: none; } .sl-draw { animation: none; stroke-dashoffset: 0; } }
   </style>
+  <script>
+    // Microsoft Clarity: heatmaps and session recordings, on the live site only.
+    // Typed text is hidden from recordings; sign-in and contact forms are fully masked.
+    (function () {
+      var CLARITY_ID = '';
+      if (!CLARITY_ID || location.hostname !== 'getsportlab.com') return;
+      (function (c, l, a, r, i, t, y) {
+        c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
+        t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
+        y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+      })(window, document, 'clarity', 'script', CLARITY_ID);
+    })();
+  </script>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100 font-sans antialiased selection:bg-cyan-400 selection:text-slate-950">
   <!-- Welcome screen: plain CSS so it shows instantly, once per visit; tap to skip. -->
@@ -609,6 +622,8 @@
       save();
 
       function track(event) {
+        // Lets Clarity recordings be filtered by moments like workout_generated or food_logged.
+        try { if (typeof window.clarity === 'function') window.clarity('event', event); } catch (error) { /* optional */ }
         try {
           fetch('/api/track', {
             method: 'POST',
@@ -1359,7 +1374,7 @@
                 Continue with Google
               </a>
               <div class="flex items-center gap-3 text-xs text-slate-500" aria-hidden="true"><span class="h-px flex-1 bg-slate-700"></span>or use email<span class="h-px flex-1 bg-slate-700"></span></div>
-              <form id="account-form" class="space-y-3">
+              <form id="account-form" data-clarity-mask="True" class="space-y-3">
                 ${accountMode === 'reset' ? '<p class="text-sm text-slate-300">Enter your email and we will send you a link to choose a new password. Open it on this device.</p>' : ''}
                 ${accountMode === 'signup' ? `
                   <label class="block text-xs text-slate-400">Name
@@ -1839,7 +1854,7 @@
         gate.setAttribute('aria-labelledby', 'contact-gate-title');
         gate.className = 'fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-slate-950/90 backdrop-blur p-4';
         gate.innerHTML = `
-          <form class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl" novalidate>
+          <form data-clarity-mask="True" class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl" novalidate>
             <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">One last step</p>
             <h2 id="contact-gate-title" class="mt-1 font-display text-2xl font-bold text-white">Your name and phone</h2>
             <p class="mt-1 text-sm text-slate-400">So the Sportlab team can reach you about your account and memberships. We never share it.</p>
