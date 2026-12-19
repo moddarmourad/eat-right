@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { connection } from "next/server";
-import { emailConfigured, sendRenewalReminderEmail } from "@/lib/server/email";
+import { emailConfigured, sendRenewalReminderEmail, sendTestEmail } from "@/lib/server/email";
 import { supabaseAdminRequest } from "@/lib/server/supabase";
 
 /** Days before the end of a membership that the reminder goes out. */
@@ -19,6 +19,13 @@ export async function GET(request: Request) {
   await connection();
   if (!authorised(request)) return Response.json({ error: "Not allowed." }, { status: 401 });
   if (!emailConfigured()) return Response.json({ sent: 0, skipped: "email not configured" });
+
+  // ?test=1 sends one test email to the first account (the owner) and reports the result.
+  if (new URL(request.url).searchParams.get("test") === "1") {
+    const owner = await supabaseAdminRequest<{ email: string }[]>("sportlab_accounts?select=email&order=created_at.asc&limit=1");
+    if (!owner[0]?.email) return Response.json({ ok: false, error: "No account found." });
+    return Response.json(await sendTestEmail(owner[0].email));
+  }
 
   const now = new Date();
   const until = new Date(now.getTime() + REMIND_DAYS * 86400000);

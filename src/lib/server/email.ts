@@ -59,7 +59,27 @@ async function deliver(email: Email, idempotencyKey: string): Promise<void> {
     body: JSON.stringify({ from: FROM, to: [email.to], subject: email.subject, html: renderHtml(email), text: renderText(email) }),
     cache: "no-store",
   });
-  if (!response.ok) throw new Error(`Resend refused the email with status ${response.status}.`);
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Resend refused the email with status ${response.status}: ${detail.slice(0, 300)}`);
+  }
+}
+
+/** Operator test: sends one plain email and reports Resend's answer instead of hiding it. */
+export async function sendTestEmail(to: string): Promise<{ ok: boolean; error?: string }> {
+  if (!emailConfigured()) return { ok: false, error: "RESEND_API_KEY is not set." };
+  try {
+    await deliver({
+      to,
+      subject: "Sportlab email test ✅",
+      heading: "Sportlab emails are working",
+      paragraphs: ["This is a test from your Sportlab server. Welcome, payment and renewal emails will look like this."],
+      button: { label: "Open Sportlab", url: SITE },
+    }, `test:${Date.now()}`);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 /** Send once per key. Returns true if it was sent now, false if skipped. Never throws. */
