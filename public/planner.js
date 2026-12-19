@@ -234,7 +234,7 @@
       <section class="sl-card relative overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-6" aria-labelledby="plan-lock-title">
         <p class="text-xs font-semibold uppercase tracking-wider text-cyan-300">Members only</p>
         <h1 id="plan-lock-title" class="mt-1 font-display text-3xl font-bold text-white">Your day, planned for you</h1>
-        <p class="mt-2 text-sm text-slate-300">Unlock any discipline and Sportlab builds your daily schedule (walks, workouts, meals, sleep) and pings your phone at the right time.</p>
+        <p class="mt-2 text-sm text-slate-300">${ctx.inPlayApp ? 'Members get' : 'Unlock any discipline and Sportlab builds'} a daily schedule (walks, workouts, meals, sleep)${ctx.inPlayApp ? ' with reminders at the right time. Sign in with a member account to use it.' : ' and pings your phone at the right time.'}</p>
         <ul class="mt-5 space-y-2 opacity-60 blur-[1px] select-none" aria-hidden="true">
           ${sample.map(([t, type, title, dur]) => `
             <li class="flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-950 px-3 py-2.5">
@@ -245,7 +245,7 @@
               <span class="text-xs text-slate-500">${dur}</span>
             </li>`).join('')}
         </ul>
-        <button type="button" data-plan-unlock class="sl-cta mt-5 w-full rounded-2xl bg-cyan-400 px-5 py-4 text-base font-bold text-slate-950">🔓 Unlock my plan · AED 50 / month</button>
+        ${ctx.inPlayApp ? '' : '<button type="button" data-plan-unlock class="sl-cta mt-5 w-full rounded-2xl bg-cyan-400 px-5 py-4 text-base font-bold text-slate-950">🔓 Unlock my plan · AED 50 / month</button>'}
         <p class="mt-2 text-center text-xs text-slate-500">Includes your discipline's workouts, the daily planner and reminders.</p>
       </section>`;
   }

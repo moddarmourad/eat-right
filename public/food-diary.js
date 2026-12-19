@@ -189,7 +189,7 @@
           <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-950/30 text-2xl" aria-hidden="true">📸</span>
           <span class="min-w-0 flex-1">
             <span class="block text-base font-bold leading-tight">Scan my plate${isMember ? '' : ' <span class="ml-1 rounded-full bg-slate-950/30 px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide">🔒 Members</span>'}</span>
-            <span class="block text-xs opacity-80">${isMember ? 'Snap a photo · every food and its macros, in seconds' : 'Included with any membership · AED 50 / month'}</span>
+            <span class="block text-xs opacity-80">${isMember ? 'Snap a photo · every food and its macros, in seconds' : (ctx.inPlayApp ? 'For members: sign in with a member account' : 'Included with any membership · AED 50 / month')}</span>
           </span>
           <span class="text-xl font-bold" aria-hidden="true">›</span>
         </button>` : ''}
@@ -1326,6 +1326,10 @@
     document.querySelectorAll('[data-meal-scan]').forEach(button => {
       button.onclick = () => {
         if (!ctx.ownedDisciplines || !ctx.ownedDisciplines.size) {
+          if (ctx.inPlayApp) {
+            if (window.SportlabWellness && window.SportlabWellness.toast) window.SportlabWellness.toast('Scan my plate is for members. Sign in with a member account.');
+            return;
+          }
           ctx.goUnlock('Unlock any discipline to use Scan my plate. It is included in every membership, with the AI coach and meal generator.');
           return;
         }

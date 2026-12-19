@@ -331,7 +331,7 @@
         const sheet = sheetEl();
         if (sheet) { sheet.remove(); document.documentElement.classList.remove('sl-sheet-open'); }
         const ok = ctx.startWorkout && ctx.startWorkout(action);
-        if (!ok) toast('That discipline is locked. Unlock it in Train.');
+        if (!ok) toast(ctx.inPlayApp ? 'That discipline is not active on your account.' : 'That discipline is locked. Unlock it in Train.');
         return !!ok;
       }
       default:
