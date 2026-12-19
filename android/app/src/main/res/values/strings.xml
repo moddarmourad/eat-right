@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widgetDescription">Your next walk, workout or meal from your Sportlab plan</string>
+    <string name="shortcutPlan">My plan</string>
+    <string name="shortcutFood">Food diary</string>
+</resources>

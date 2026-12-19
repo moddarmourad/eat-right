@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="plan" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcutPlan" android:shortcutLongLabel="@string/shortcutPlan">
+        <intent android:action="android.intent.action.MAIN"
+            android:targetPackage="app.vercel.eat_right.twa"
+            android:targetClass="app.vercel.eat_right.twa.LauncherActivity"
+            android:data="https://eat-right.vercel.app/?tab=plan&amp;source=play&amp;app=android2" />
+    </shortcut>
+    <shortcut android:shortcutId="food" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcutFood" android:shortcutLongLabel="@string/shortcutFood">
+        <intent android:action="android.intent.action.MAIN"
+            android:targetPackage="app.vercel.eat_right.twa"
+            android:targetClass="app.vercel.eat_right.twa.LauncherActivity"
+            android:data="https://eat-right.vercel.app/?tab=food&amp;source=play&amp;app=android2" />
+    </shortcut>
+</shortcuts>

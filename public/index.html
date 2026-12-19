@@ -651,6 +651,10 @@
           return launchedFromPlayApp;
         }
       })();
+      // The native Android app (version 2+) opens with ?app=android2 and can host a home-screen widget.
+      try {
+        if (new URLSearchParams(window.location.search).get('app') === 'android2') localStorage.setItem('sl-android-app', '2');
+      } catch (error) { /* storage blocked */ }
       const lockedLabel = inPlayApp ? ' · Locked' : ' · AED 50 / month';
       try {
         const raw = localStorage.getItem(STORAGE_KEY);

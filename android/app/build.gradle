@@ -1,0 +1,78 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The site the app opens. Its /.well-known/assetlinks.json lists this app's signing key,
+// which is what lets Chrome show it full-screen with no address bar.
+def host = 'eat-right.vercel.app'
+def launchUrl = "https://${host}/?source=play&app=android2"
+
+android {
+    namespace 'app.vercel.eat_right.twa'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'app.vercel.eat_right.twa'
+        minSdk 24
+        targetSdk 36
+        // The Play listing already has versionCode 1. CI passes a higher number each build.
+        versionCode((System.getenv('VERSION_CODE') ?: '2').toInteger())
+        versionName '2.0.' + (System.getenv('VERSION_CODE') ?: '2')
+
+        resValue 'string', 'appName', 'Sportlab'
+        resValue 'string', 'launcherName', 'Sportlab'
+        resValue 'string', 'launchUrl', launchUrl
+        resValue 'string', 'hostName', host
+        resValue 'string', 'widgetApiUrl', "https://${host}/api/widget"
+        resValue 'string', 'planUrl', "https://${host}/?tab=plan&source=play&app=android2"
+        resValue 'string', 'webManifestUrl', "https://${host}/manifest.webmanifest"
+        resValue 'string', 'assetStatements',
+            '[{ \\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], \\"target\\": { \\"namespace\\": \\"web\\", \\"site\\": \\"https://' + host + '\\" } }]'
+        resValue 'string', 'providerAuthority', 'app.vercel.eat_right.twa.fileprovider'
+        resValue 'string', 'fallbackType', 'customtabs'
+        resValue 'string', 'orientation', 'portrait'
+        resValue 'color', 'colorPrimary', '#020617'
+        resValue 'color', 'colorPrimaryDark', '#020617'
+        resValue 'color', 'navigationColor', '#020617'
+        resValue 'color', 'navigationColorDark', '#020617'
+        resValue 'color', 'navigationDividerColor', '#020617'
+        resValue 'color', 'navigationDividerColorDark', '#020617'
+        resValue 'color', 'backgroundColor', '#020617'
+        resValue 'bool', 'enableNotification', 'true'
+        resValue 'integer', 'splashScreenFadeOutDuration', '300'
+    }
+
+    signingConfigs {
+        release {
+            // Filled in by CI from GitHub secrets. Never commit the keystore.
+            def store = System.getenv('SIGNING_STORE_FILE')
+            if (store) {
+                storeFile file(store)
+                storePassword System.getenv('SIGNING_STORE_PASSWORD')
+                keyAlias System.getenv('SIGNING_KEY_ALIAS')
+                keyPassword System.getenv('SIGNING_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (System.getenv('SIGNING_STORE_FILE')) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

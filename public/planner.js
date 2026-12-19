@@ -134,6 +134,28 @@
   }
 
   /* ---------- sync & push ---------- */
+  function androidApp() {
+    try { return localStorage.getItem('sl-android-app') === '2'; } catch (error) { return false; }
+  }
+  /** Gives the Android widget its own read-only key, then hands it to the app (and only this app). */
+  async function linkWidget(ctx, btn) {
+    const toast = msg => window.SportlabWellness && window.SportlabWellness.toast && window.SportlabWellness.toast(msg);
+    btn.disabled = true;
+    try {
+      await sync(ctx);
+      const res = await fetch('/api/widget/token', { method: 'POST', credentials: 'same-origin' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.token) { toast(data.error || 'The widget could not be linked. Try again.'); return; }
+      ctx.state.agenda.widget = true;
+      ctx.save();
+      ctx.render();
+      window.location.href = `intent://link?token=${encodeURIComponent(data.token)}#Intent;scheme=sportlab-widget;package=app.vercel.eat_right.twa;end`;
+    } catch (error) {
+      toast('No connection. Try again when you are online.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
   function syncSoon(ctx) {
     clearTimeout(syncTimer);
     syncTimer = setTimeout(() => sync(ctx), 1200);
@@ -422,6 +444,12 @@
       </section>
 
       ${window.SportlabCoach ? window.SportlabCoach.card(ctx) : ''}
+      ${androidApp() ? `
+      <section class="sl-card flex items-center gap-3 rounded-3xl border border-slate-800 bg-slate-900 p-4" aria-label="Home-screen widget">
+        <span class="text-2xl" aria-hidden="true">📱</span>
+        <span class="min-w-0 flex-1"><span class="block text-sm font-bold text-white">Home-screen widget</span><span class="block text-xs text-slate-400">${state.agenda.widget ? 'Linked. Long-press your home screen → Widgets → Sportlab.' : 'See your next walk, workout or meal without opening the app.'}</span></span>
+        <button type="button" data-plan-widget class="shrink-0 rounded-xl ${state.agenda.widget ? 'border border-slate-700 text-slate-300' : 'bg-cyan-400 text-slate-950'} px-3 py-2 text-xs font-bold">${state.agenda.widget ? 'Relink' : 'Link'}</button>
+      </section>` : ''}
 
       <section class="sl-card rounded-3xl border border-slate-800 bg-slate-900 p-4 sm:p-5 space-y-4" aria-labelledby="plan-cal-title">
         <div class="flex items-center justify-between gap-2">
@@ -638,6 +666,8 @@
     }, 30000);
 
     if (window.SportlabCoach) window.SportlabCoach.bind(ctx);
+    const widgetBtn = document.querySelector('[data-plan-widget]');
+    if (widgetBtn) widgetBtn.addEventListener('click', () => linkWidget(ctx, widgetBtn));
 
     // Members who already turned notifications on: keep the server copy fresh once per visit.
     if (state.agenda.push && !bind.synced) { bind.synced = true; syncSoon(ctx); }
