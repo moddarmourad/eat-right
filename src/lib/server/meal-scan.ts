@@ -125,14 +125,19 @@ async function lookWithGemini(imageDataUrl: string, key: string): Promise<{ item
     if (tried.has(model)) continue;
     tried.add(model);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 45000);
+    const timer = setTimeout(() => controller.abort(), 28000);
     try {
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: PROMPT }] }],
-          generationConfig: { temperature: 0.2, responseMimeType: "application/json", maxOutputTokens: 4000 },
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: "application/json",
+            maxOutputTokens: 6000,
+            thinkingConfig: { thinkingLevel: "low" },
+          },
         }),
         signal: controller.signal,
         cache: "no-store",
@@ -146,6 +151,12 @@ async function lookWithGemini(imageDataUrl: string, key: string): Promise<{ item
         }
         continue; // model not available on this key: try the next one
       }
+      if (response.status === 429 || response.status >= 500) {
+        // Busy or over quota: the next model usually answers.
+        const detail = await response.text().catch(() => "");
+        lastError = new Error(`Gemini model ${model} answered ${response.status}: ${detail.slice(0, 200)}`);
+        continue;
+      }
       if (!response.ok) {
         const detail = await response.text().catch(() => "");
         throw new Error(`Gemini answered ${response.status}: ${detail.slice(0, 300)}`);
@@ -154,6 +165,12 @@ async function lookWithGemini(imageDataUrl: string, key: string): Promise<{ item
       const text = (json.candidates?.[0]?.content?.parts ?? []).map((part) => part.text ?? "").join("");
       geminiModel = model;
       return parseSeen(text);
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") {
+        lastError = new Error(`Gemini model ${model} took too long.`);
+        continue;
+      }
+      throw error;
     } finally {
       clearTimeout(timer);
     }
