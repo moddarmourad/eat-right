@@ -782,14 +782,15 @@
           <div>
             <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Achievements</p>
             <h2 id="badges-title" class="font-display text-2xl font-bold text-white mt-1">${earned} of ${list.length} badges earned</h2>
+            ${list.find(a => !a.done) ? `<p class="mt-1 text-sm text-slate-400">Next up: <span class="font-semibold text-white">${list.find(a => !a.done).icon} ${list.find(a => !a.done).title}</span> · ${list.find(a => !a.done).text}</p>` : '<p class="mt-1 text-sm text-cyan-300">Every badge earned. Legend.</p>'}
           </div>
         </div>
         <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-cyan-400 sl-bar" style="width:${(earned / list.length * 100).toFixed(1)}%"></div></div>
-        <ul class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <ul class="grid grid-cols-3 sm:grid-cols-5 gap-2">
           ${list.map(a => `
-            <li class="sl-badge ${a.done ? 'sl-badge-on' : ''} rounded-2xl border ${a.done ? 'border-cyan-400/40 bg-cyan-400/5' : 'border-slate-800 bg-slate-950'} p-3 text-center">
-              <span class="block text-3xl ${a.done ? '' : 'grayscale opacity-40'}" aria-hidden="true">${a.icon}</span>
-              <span class="mt-1 block text-sm font-semibold ${a.done ? 'text-white' : 'text-slate-300'}">${a.title}</span>
+            <li class="sl-badge ${a.done ? 'sl-badge-on' : ''} rounded-2xl border ${a.done ? 'border-cyan-400/40 bg-cyan-400/5' : 'border-slate-800 bg-slate-950'} px-2 py-3 text-center">
+              <span class="block text-2xl ${a.done ? '' : 'grayscale opacity-40'}" aria-hidden="true">${a.icon}</span>
+              <span class="mt-1 block text-xs font-semibold ${a.done ? 'text-white' : 'text-slate-300'}">${a.title}</span>
               <span class="block text-[11px] leading-4 text-slate-400">${a.done ? 'Earned' : a.text}</span>
             </li>`).join('')}
         </ul>
