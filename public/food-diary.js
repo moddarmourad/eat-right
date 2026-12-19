@@ -3,7 +3,7 @@
    gives { state, save, render, esc, targets, track, todayISO }. All data stays in this browser. */
 (function () {
   const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
-  const MEAL_ICONS = { Breakfast: '☀', Lunch: '◉', Dinner: '☾', Snacks: '✦' };
+  const MEAL_EMOJI = { Breakfast: '🍳', Lunch: '🥗', Dinner: '🍽️', Snacks: '🍎' };
   const MAX_RECENT = 30;
   const KEEP_DAYS = 400;
 
@@ -93,20 +93,6 @@
       </svg>`;
   }
 
-  function macroBar(esc, label, value, goal, colorClass) {
-    const pct = goal > 0 ? Math.min(100, (value / goal) * 100) : 0;
-    return `
-      <div>
-        <div class="flex items-baseline justify-between text-xs">
-          <span class="font-semibold text-slate-200">${esc(label)}</span>
-          <span class="text-slate-400 tabular-nums">${fmtInt(value)} / ${fmtInt(goal)} g</span>
-        </div>
-        <div class="mt-1.5 h-2 rounded-full bg-slate-800 overflow-hidden" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${Math.round(goal)}" aria-valuenow="${Math.round(value)}">
-          <div class="h-full rounded-full ${colorClass} sl-bar" style="width:${pct.toFixed(1)}%"></div>
-        </div>
-      </div>`;
-  }
-
   function render(ctx) {
     const { state, esc, todayISO } = ctx;
     ensure(state, todayISO);
@@ -123,18 +109,25 @@
         <button type="button" data-diary-copy class="rounded-xl border border-cyan-400/40 px-3 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-400/10">Copy previous day</button>
       </div>` : '';
 
+    const nowMeal = mealForNow();
+    const recents = recentLogs(state, todayISO);
+    const water = num(state.water && state.water[state.diaryDate]);
+
     const mealsHtml = MEALS.map(meal => {
       const items = entries.filter(entry => entry.meal === meal);
       const sub = sumEntries(items);
+      const isNow = isToday && meal === nowMeal;
       return `
-        <section class="sl-card rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden" aria-labelledby="meal-${meal}">
-          <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-800">
-            <h3 id="meal-${meal}" class="flex items-center gap-2 font-display text-lg font-bold text-white">
-              <span class="text-cyan-300" aria-hidden="true">${MEAL_ICONS[meal]}</span>${meal}
-            </h3>
-            <span class="text-sm font-semibold text-slate-300 tabular-nums">${fmtInt(sub.kcal)} kcal</span>
+        <section class="sl-meal rounded-2xl border ${isNow ? 'sl-meal-now border-cyan-400/40' : 'border-slate-800'} bg-slate-900 overflow-hidden" aria-labelledby="meal-${meal}">
+          <div class="flex items-center gap-3 px-4 py-3">
+            <span class="sl-meal-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg" aria-hidden="true">${MEAL_EMOJI[meal]}</span>
+            <div class="min-w-0 flex-1">
+              <h3 id="meal-${meal}" class="font-display text-base font-bold text-white leading-tight">${meal}${isNow ? ' <span class="ml-1 rounded-full bg-cyan-400/15 px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wider text-cyan-300">Now</span>' : ''}</h3>
+              <p class="text-xs text-slate-400 tabular-nums">${items.length ? `${fmtInt(sub.kcal)} kcal · P ${fmtInt(sub.protein)} · C ${fmtInt(sub.carbs)} · F ${fmtInt(sub.fat)}` : 'Nothing yet'}</p>
+            </div>
+            <button type="button" data-diary-add="${meal}" aria-label="Add food to ${meal}" class="sl-plus flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl font-semibold">+</button>
           </div>
-          ${items.length ? `<ul class="divide-y divide-slate-800">${items.map(entry => {
+          ${items.length ? `<ul class="divide-y divide-slate-800 border-t border-slate-800">${items.map(entry => {
             const n = scaled(entry.per100g || {}, entry.grams);
             return `
               <li class="flex items-center gap-2 px-4 py-2.5">
@@ -143,50 +136,109 @@
                   <span class="block truncate text-xs text-slate-400">${entry.brand ? `${esc(entry.brand)} · ` : ''}${esc(entry.label || `${round1(entry.grams)} g`)} · P ${round1(n.protein)} · C ${round1(n.carbs)} · F ${round1(n.fat)}</span>
                 </button>
                 <span class="text-sm font-semibold text-slate-200 tabular-nums">${fmtInt(n.kcal)}</span>
-                <button type="button" data-diary-remove="${esc(entry.id)}" aria-label="Remove ${esc(entry.name)}" class="w-8 h-8 shrink-0 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-slate-800">✕</button>
+                <button type="button" data-diary-remove="${esc(entry.id)}" aria-label="Remove ${esc(entry.name)}" class="w-8 h-8 shrink-0 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-slate-800">✕</button>
               </li>`;
           }).join('')}</ul>` : ''}
-          <button type="button" data-diary-add="${meal}" class="w-full px-4 py-2.5 text-left text-sm font-semibold text-cyan-300 hover:bg-cyan-400/5">+ Add food</button>
         </section>`;
     }).join('');
 
-    return `
-      <section class="sl-card sl-hero rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-5" aria-labelledby="diary-title">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Food diary</p>
-            <h1 id="diary-title" class="font-display text-2xl sm:text-3xl font-bold text-white mt-1">${esc(dayLabel(state.diaryDate, todayISO))}</h1>
+    const macroChip = (label, value, target, color) => {
+      const pct = target > 0 ? Math.min(100, (value / target) * 100) : 0;
+      return `
+        <div class="min-w-0">
+          <div class="flex items-baseline justify-between gap-1 text-xs">
+            <span class="font-semibold text-slate-200">${label}</span>
+            <span class="tabular-nums text-slate-400"><span class="text-white">${fmtInt(value)}</span>/${fmtInt(target)}g</span>
           </div>
-          <div class="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950 p-1" role="group" aria-label="Choose day">
-            <button type="button" data-diary-day="-1" aria-label="Previous day" class="w-9 h-9 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white">‹</button>
-            <button type="button" data-diary-day="0" class="px-3 h-9 rounded-lg text-xs font-semibold ${isToday ? 'text-cyan-300' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}">Today</button>
-            <button type="button" data-diary-day="1" aria-label="Next day" class="w-9 h-9 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white">›</button>
+          <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${Math.round(target)}" aria-valuenow="${Math.round(value)}">
+            <div class="h-full rounded-full ${color} sl-bar" style="width:${pct.toFixed(1)}%"></div>
+          </div>
+        </div>`;
+    };
+
+    return `
+      <section class="sl-card sl-hero sl-food-hero rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-5" aria-labelledby="diary-title">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-cyan-300">Food diary</p>
+            <h1 id="diary-title" class="font-display text-2xl font-bold text-white">${esc(dayLabel(state.diaryDate, todayISO))}</h1>
+          </div>
+          <div class="flex items-center gap-1 rounded-2xl border border-slate-800 bg-slate-950 p-1" role="group" aria-label="Choose day">
+            <button type="button" data-diary-day="-1" aria-label="Previous day" class="h-9 w-9 rounded-xl text-lg text-slate-300 hover:bg-slate-800 hover:text-white">‹</button>
+            ${isToday ? '' : '<button type="button" data-diary-day="0" class="h-9 rounded-xl px-3 text-xs font-semibold text-cyan-300 hover:bg-slate-800">Today</button>'}
+            <button type="button" data-diary-day="1" aria-label="Next day" class="h-9 w-9 rounded-xl text-lg text-slate-300 hover:bg-slate-800 hover:text-white">›</button>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-[auto,1fr] gap-6 items-center">
-          <div class="relative mx-auto w-40 h-40 text-slate-100">
+        <div class="grid grid-cols-[auto,1fr] items-center gap-5">
+          <div class="relative h-32 w-32 text-slate-100 sm:h-40 sm:w-40">
             ${ring(total.kcal, goal.calories)}
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span class="font-display text-3xl font-bold tabular-nums ${remaining < 0 ? 'text-rose-300' : 'text-white'}">${fmtInt(Math.abs(remaining))}</span>
-              <span class="text-xs text-slate-400">${remaining < 0 ? 'kcal over' : 'kcal left'}</span>
+              <span class="font-display text-[28px] font-bold leading-none tabular-nums ${remaining < 0 ? 'text-rose-300' : 'text-white'}">${fmtInt(Math.abs(remaining))}</span>
+              <span class="mt-1 text-[11px] text-slate-400">${remaining < 0 ? 'kcal over' : 'kcal left'}</span>
             </div>
           </div>
-          <div class="space-y-4">
-            <div class="grid grid-cols-3 gap-2 text-center">
-              <div class="rounded-xl bg-slate-950 border border-slate-800 px-2 py-2"><span class="block text-[11px] uppercase tracking-wider text-slate-400">Goal</span><span class="font-semibold text-white tabular-nums">${fmtInt(goal.calories)}</span></div>
-              <div class="rounded-xl bg-slate-950 border border-slate-800 px-2 py-2"><span class="block text-[11px] uppercase tracking-wider text-slate-400">Food</span><span class="font-semibold text-white tabular-nums">${fmtInt(total.kcal)}</span></div>
-              <div class="rounded-xl bg-slate-950 border border-slate-800 px-2 py-2"><span class="block text-[11px] uppercase tracking-wider text-slate-400">Left</span><span class="font-semibold tabular-nums ${remaining < 0 ? 'text-rose-300' : 'text-cyan-300'}">${remaining < 0 ? '−' : ''}${fmtInt(Math.abs(remaining))}</span></div>
-            </div>
-            ${macroBar(esc, 'Protein', total.protein, goal.protein, 'bg-rose-400')}
-            ${macroBar(esc, 'Carbs', total.carbs, goal.carbs, 'bg-amber-400')}
-            ${macroBar(esc, 'Fat', total.fat, goal.fat, 'bg-sky-400')}
-            ${targets ? '' : '<p class="text-xs text-slate-400">Using a 2,000 kcal default. <button type="button" data-scroll-to="macro-form" class="font-semibold text-cyan-300 underline-offset-2 hover:underline">Calculate your own targets</button>.</p>'}
+          <div class="min-w-0 space-y-3">
+            <p class="text-xs text-slate-400 tabular-nums"><span class="font-semibold text-white">${fmtInt(total.kcal)}</span> eaten · ${fmtInt(goal.calories)} goal</p>
+            ${macroChip('Protein', total.protein, goal.protein, 'bg-rose-400')}
+            ${macroChip('Carbs', total.carbs, goal.carbs, 'bg-amber-400')}
+            ${macroChip('Fat', total.fat, goal.fat, 'bg-sky-400')}
           </div>
         </div>
+
+        <div class="grid grid-cols-4 gap-2" role="group" aria-label="Log quickly">
+          <button type="button" data-food-quick="search" class="sl-action"><span aria-hidden="true">🔍</span>Search</button>
+          <button type="button" data-food-quick="scan" class="sl-action"><span aria-hidden="true">📷</span>Scan</button>
+          <button type="button" data-food-quick="quick" class="sl-action"><span aria-hidden="true">✏️</span>Calories</button>
+          <button type="button" data-water="250" class="sl-action sl-action-water"><span aria-hidden="true">💧</span><span class="tabular-nums">${water ? `${Number((water / 1000).toFixed(2))} L` : '+250 ml'}</span></button>
+        </div>
+        ${targets ? '' : '<p class="text-xs text-slate-400">Using a 2,000 kcal default. <button type="button" data-scroll-to="macro-form" class="font-semibold text-cyan-300 underline-offset-2 hover:underline">Set my own targets</button></p>'}
       </section>
+      ${recents.length ? `
+        <section aria-labelledby="log-again-title">
+          <div class="mb-2 flex items-baseline justify-between px-1">
+            <h2 id="log-again-title" class="text-sm font-bold text-white">Log again</h2>
+            <span class="text-xs text-slate-500">One tap adds to ${isToday ? nowMeal : 'Snacks'}</span>
+          </div>
+          <div class="sl-rail -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+            ${recents.map((item, index) => `
+              <button type="button" data-log-again="${index}" class="sl-again shrink-0 max-w-[210px] rounded-2xl border border-slate-800 bg-slate-900 px-3.5 py-2.5 text-left">
+                <span class="flex items-center gap-2">
+                  <span class="min-w-0 flex-1 truncate text-sm font-semibold text-white">${esc(item.name)}</span>
+                  <span class="sl-again-plus flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-bold" aria-hidden="true">+</span>
+                </span>
+                <span class="block truncate text-xs text-slate-400">${esc(item.label || `${round1(item.grams)} g`)} · ${fmtInt(scaled(item.per100g || {}, item.grams).kcal)} kcal</span>
+              </button>`).join('')}
+          </div>
+        </section>` : ''}
       ${copyHtml}
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">${mealsHtml}</div>`;
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${mealsHtml}</div>`;
+  }
+
+  // The meal people are most likely logging right now.
+  function mealForNow() {
+    const hour = new Date().getHours();
+    if (hour >= 4 && hour < 11) return 'Breakfast';
+    if (hour >= 11 && hour < 16) return 'Lunch';
+    if (hour >= 16 && hour < 18) return 'Snacks';
+    return hour >= 18 && hour < 23 ? 'Dinner' : 'Snacks';
+  }
+
+  // Foods logged in the last three weeks, newest first, one per food and portion.
+  function recentLogs(state, todayISO) {
+    const from = shiftDate(todayISO(), -21);
+    const seen = new Set();
+    const out = [];
+    Object.keys(state.diary).filter(date => date >= from).sort().reverse().forEach(date => {
+      (state.diary[date] || []).slice().reverse().forEach(entry => {
+        if (!entry || !entry.per100g || out.length >= 10) return;
+        const key = `${entry.foodId || entry.name}|${round1(entry.grams)}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(entry);
+      });
+    });
+    return out;
   }
 
   /* ---------- Add-food sheet (a separate overlay, so re-rendering the page never wipes it) ---------- */
@@ -216,7 +268,7 @@
     scanStream = null;
   }
 
-  function openSheet(ctx, meal, editEntry) {
+  function openSheet(ctx, meal, editEntry, startTab) {
     closeSheet();
     lastFocus = document.activeElement;
     searchedThisSheet = false;
@@ -267,8 +319,12 @@
     if (editEntry) {
       sheet.querySelector('#sheet-tabs').hidden = true;
       showDetail(ctx, cleanFood({ ...editEntry, id: editEntry.foodId || editEntry.id }), editEntry);
+    } else if (startTab === 'scan') {
+      // Opened from the Scan shortcut: go straight to the camera.
+      setActiveTab('barcode');
+      showBarcode(ctx, true);
     } else {
-      showTab(ctx, 'search');
+      showTab(ctx, startTab || 'search');
     }
   }
 
@@ -809,6 +865,25 @@
     document.querySelectorAll('[data-diary-add]').forEach(button => {
       button.onclick = () => openSheet(ctx, button.getAttribute('data-diary-add'));
     });
+    const logMeal = () => (state.diaryDate === todayISO() ? mealForNow() : 'Snacks');
+    document.querySelectorAll('[data-food-quick]').forEach(button => {
+      button.onclick = () => openSheet(ctx, logMeal(), null, button.getAttribute('data-food-quick'));
+    });
+    const recents = recentLogs(state, todayISO);
+    document.querySelectorAll('[data-log-again]').forEach(button => {
+      button.onclick = () => {
+        const source = recents[Number(button.getAttribute('data-log-again'))];
+        if (!source) return;
+        const meal = logMeal();
+        const list = state.diary[state.diaryDate] || (state.diary[state.diaryDate] = []);
+        list.push({ ...source, id: `e-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, meal });
+        ctx.track('food_logged');
+        ctx.save();
+        ctx.render();
+        try { if (navigator.vibrate) navigator.vibrate(10); } catch (error) { /* unsupported */ }
+        if (window.SportlabWellness && window.SportlabWellness.toast) window.SportlabWellness.toast(`Added ${source.name} to ${meal}`);
+      };
+    });
     document.querySelectorAll('[data-diary-remove]').forEach(button => {
       button.onclick = () => {
         const id = button.getAttribute('data-diary-remove');
@@ -828,6 +903,8 @@
       button.onclick = () => {
         const target = document.getElementById(button.getAttribute('data-scroll-to'));
         if (!target) return;
+        const panel = target.closest('details');
+        if (panel) panel.open = true;
         target.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
         const first = target.querySelector('select, input');
         if (first) first.focus({ preventScroll: true });

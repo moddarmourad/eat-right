@@ -259,6 +259,36 @@
       .sl-cta::after, .sl-sport-icon, .sl-tabbar svg, .sl-streak { animation: none !important; }
       .sl-sport, .sl-seg button, .sl-tabbar button { transition: none; }
     }
+
+    /* ---------- Food tab ---------- */
+    .sl-action {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px;
+      border-radius: 18px; border: 1px solid rgba(148, 163, 184, .14); background: rgba(2, 6, 23, .55);
+      font-size: 12px; font-weight: 600; color: #e2e8f0; -webkit-tap-highlight-color: transparent;
+      transition: transform .15s, border-color .2s, background .2s, box-shadow .2s;
+    }
+    .sl-action > span:first-child { font-size: 20px; line-height: 1; }
+    .sl-action:hover { border-color: rgba(34, 211, 238, .4); }
+    .sl-action:active { transform: scale(.94); background: rgba(34, 211, 238, .1); }
+    .sl-action-water { border-color: rgba(56, 189, 248, .35); background: linear-gradient(180deg, rgba(56, 189, 248, .14), rgba(2, 6, 23, .55)); color: #bae6fd; }
+    .sl-plus {
+      color: #020617; background: linear-gradient(135deg, #67e8f9, #22d3ee 50%, #0ea5e9);
+      box-shadow: 0 6px 18px -8px rgba(34, 211, 238, .85), inset 0 1px 0 rgba(255, 255, 255, .35);
+      transition: transform .15s, filter .2s;
+    }
+    .sl-plus:hover { filter: brightness(1.08); }
+    .sl-plus:active { transform: scale(.9) rotate(90deg); }
+    .sl-meal-icon { background: rgba(34, 211, 238, .08); border: 1px solid rgba(34, 211, 238, .18); }
+    .sl-meal-now { box-shadow: 0 0 0 1px rgba(34, 211, 238, .15), 0 14px 34px -18px rgba(34, 211, 238, .55); }
+    .sl-again { transition: transform .15s, border-color .2s; -webkit-tap-highlight-color: transparent; }
+    .sl-again:hover { border-color: rgba(34, 211, 238, .4) !important; }
+    .sl-again:active { transform: scale(.95); }
+    .sl-again-plus { color: #67e8f9; background: rgba(34, 211, 238, .12); }
+    .sl-fold summary::-webkit-details-marker { display: none; }
+    .sl-fold-chev { transition: transform .25s; display: inline-block; }
+    .sl-fold[open] .sl-fold-chev { transform: rotate(180deg); }
+    .sl-fold[open] > div { animation: sl-rise .35s cubic-bezier(.2, .8, .2, 1) both; }
+    @media (prefers-reduced-motion: reduce) { .sl-fold[open] > div { animation: none; } .sl-plus:active { transform: none; } }
   </style>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100 font-sans antialiased selection:bg-cyan-400 selection:text-slate-950">
@@ -781,15 +811,20 @@
               <button type="button" data-meal-unlock class="rounded-xl bg-cyan-400 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300">Unlock a discipline</button>
             </div>`;
         return `
-          <div class="space-y-5">
+          <div class="space-y-4">
             ${window.SportlabDiary.render(diaryCtx)}
             ${window.SportlabWellness.renderWater(diaryCtx)}
-            <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
-              <div>
-                <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Meal generator${isMember ? '' : ' · Members'}</p>
-                <h2 class="font-display text-2xl font-bold text-white mt-1">Make a meal from your ingredients</h2>
-                <p class="text-sm text-slate-400 mt-1">Enter any ingredients you have, separated by commas. The generator accepts foods beyond a fixed recipe list.</p>
-              </div>
+            <details class="sl-fold group rounded-2xl border border-slate-800 bg-slate-900" ${recipe || (state.feedback && isMember) ? 'open' : ''}>
+              <summary class="flex cursor-pointer list-none items-center gap-3 p-4 sm:p-5">
+                <span class="sl-meal-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl" aria-hidden="true">🍳</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-display text-base font-bold text-white">Meal generator ${isMember ? '' : '<span class="ml-1 rounded-full bg-amber-400/15 px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wider text-amber-200">🔒 Members</span>'}</span>
+                  <span class="block text-xs text-slate-400">Turn what's in your fridge into a meal with steps</span>
+                </span>
+                <span class="sl-fold-chev text-slate-500" aria-hidden="true">⌄</span>
+              </summary>
+              <div class="space-y-4 border-t border-slate-800 p-4 sm:p-5">
+                <p class="text-sm text-slate-400">Enter any ingredients you have, separated by commas.</p>
               ${isMember ? `
               <form id="meal-form" class="space-y-3">
                 <label class="block text-sm font-medium text-slate-200" for="meal-ingredients">Your ingredients</label>
@@ -809,14 +844,20 @@
                   <p class="text-xs text-slate-400">Nutrition depends on portions and brands. Use the calculator below for a daily target; ingredient names alone cannot provide accurate meal macros.</p>
                 </article>
               ` : ''}
-            </section>
-
-            <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
-              <div>
-                <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Daily target estimate</p>
-                <h2 class="font-display text-2xl font-bold text-white mt-1">Calculate calories &amp; macros</h2>
-                <p class="text-sm text-slate-400 mt-1">For adults 18+. Uses the Mifflin–St Jeor equation; results are estimates, not medical advice.</p>
               </div>
+            </details>
+
+            <details class="sl-fold group rounded-2xl border border-slate-800 bg-slate-900">
+              <summary class="flex cursor-pointer list-none items-center gap-3 p-4 sm:p-5">
+                <span class="sl-meal-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl" aria-hidden="true">🎯</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-display text-base font-bold text-white">${macros ? 'My daily targets' : 'Set your daily targets'}</span>
+                  <span class="block truncate text-xs ${macros ? 'text-cyan-200/80' : 'text-slate-400'} tabular-nums">${macros ? `${macros.calories} kcal · P ${macros.protein} · C ${macros.carbs} · F ${macros.fat} g` : 'Calories and macros from your age, height, weight and goal'}</span>
+                </span>
+                <span class="sl-fold-chev text-slate-500" aria-hidden="true">⌄</span>
+              </summary>
+              <div class="space-y-4 border-t border-slate-800 p-4 sm:p-5">
+                <p class="text-xs text-slate-400">For adults 18+. Uses the Mifflin–St Jeor equation; results are estimates, not medical advice.</p>
               <form id="macro-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end">
                 <label class="text-xs text-slate-400">Gender
                   <select name="gender" required class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
@@ -864,7 +905,8 @@
                   `).join('')}
                 </div>
               ` : ''}
-            </section>
+              </div>
+            </details>
           </div>
         `;
       }
