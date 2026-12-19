@@ -1,0 +1,198 @@
+import { searchFoods, type Food, type Nutrients } from "@/lib/server/foods";
+
+/**
+ * Meal scan: a vision model (Google Gemini with GEMINI_API_KEY, else Vercel AI Gateway) lists every food it can see on the plate with an estimated
+ * portion, then each item is matched against Sportlab's own food database (USDA, Open Food
+ * Facts, Sportlab basics, community foods). Items the database cannot match keep the
+ * model's own per-100 g estimate and are marked as an estimate.
+ */
+
+const MODEL = process.env.MEAL_SCAN_MODEL || "anthropic/claude-sonnet-5.5"; // used only with AI_GATEWAY_API_KEY
+const GATEWAY = "https://ai-gateway.vercel.sh/v1/chat/completions";
+
+export const FOOD_TYPES = [
+  "protein", "grain", "vegetable", "fruit", "dairy", "fat", "sauce", "drink", "dessert", "mixed dish", "snack", "other",
+] as const;
+
+export interface SeenItem {
+  name: string;
+  type: (typeof FOOD_TYPES)[number];
+  grams: number;
+  portion: string;
+  confidence: number;
+  partlyHidden: boolean;
+  search: string;
+  alternatives: string[];
+  text: string;
+  estimate: Pick<Nutrients, "kcal" | "protein" | "carbs" | "fat">;
+}
+
+export interface ScannedItem extends SeenItem {
+  match: Food | null;
+  candidates: Food[];
+}
+
+const PROMPT = `You are the Meal Scan of a nutrition app. Look at the photo and list EVERY food and drink you can see, including small or partly hidden items: sauces, dressings, dips, cooking oil or butter visible on the food, garnishes, bread, drinks, and anything in the background that is clearly part of this meal. Read any visible text (brand names, labels, menus) and use it.
+
+For a mixed dish where the parts are visible and separable (e.g. rice, grilled chicken, salad), list the parts separately. For a dish that is one thing (e.g. a burger, shawarma wrap, lasagna, soup), list it as one item.
+
+Estimate each portion in grams from visual cues (plate ≈ 26 cm, fork, hand, can, cup). Be realistic, not conservative.
+
+Reply with JSON only, no prose, in exactly this shape:
+{"items":[{"name":"Grilled chicken breast","type":"protein","grams":150,"portion":"1 palm-size breast","confidence":0.9,"partlyHidden":false,"search":"chicken breast grilled","alternatives":["grilled chicken thigh","turkey breast"],"text":"","estimate":{"kcal":165,"protein":31,"carbs":0,"fat":3.6}}],"notes":""}
+
+Rules:
+- type is one of: ${FOOD_TYPES.join(", ")}.
+- search is a short generic English query a food database understands (2-4 words, cooked state if relevant). Include the brand if you can read it.
+- alternatives: 1-3 other things it could be, most likely first.
+- text: any text you read on that item's packaging, else "".
+- estimate: your best per 100 g values for this exact item.
+- confidence 0-1 for the identification.
+- If the photo has no food, reply {"items":[],"notes":"No food found"}.`;
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+function cleanText(value: unknown, max: number): string {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
+}
+
+export function parseSeen(raw: string): { items: SeenItem[]; notes: string } {
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end < start) throw new Error("The model did not return JSON.");
+  const data = JSON.parse(raw.slice(start, end + 1)) as { items?: unknown[]; notes?: unknown };
+  const items = (Array.isArray(data.items) ? data.items : []).slice(0, 20).flatMap((value): SeenItem[] => {
+    const item = (value ?? {}) as Record<string, unknown>;
+    const name = cleanText(item.name, 80);
+    if (!name) return [];
+    const est = (item.estimate ?? {}) as Record<string, unknown>;
+    const type = FOOD_TYPES.includes(item.type as SeenItem["type"]) ? (item.type as SeenItem["type"]) : "other";
+    return [{
+      name,
+      type,
+      grams: Math.round(clampNumber(item.grams, 1, 2000, 100)),
+      portion: cleanText(item.portion, 60),
+      confidence: clampNumber(item.confidence, 0, 1, 0.5),
+      partlyHidden: item.partlyHidden === true,
+      search: cleanText(item.search, 60) || name,
+      alternatives: (Array.isArray(item.alternatives) ? item.alternatives : []).map((a) => cleanText(a, 60)).filter(Boolean).slice(0, 3),
+      text: cleanText(item.text, 120),
+      estimate: {
+        kcal: clampNumber(est.kcal, 0, 900, 0),
+        protein: clampNumber(est.protein, 0, 100, 0),
+        carbs: clampNumber(est.carbs, 0, 100, 0),
+        fat: clampNumber(est.fat, 0, 100, 0),
+      },
+    }];
+  });
+  return { items, notes: cleanText(data.notes, 200) };
+}
+
+const GEMINI_MODELS = [process.env.GEMINI_MODEL, "gemini-3-flash", "gemini-2.5-flash"].filter(Boolean) as string[];
+
+/** Google Gemini (free key from Google AI Studio, no card needed). Tries newer models first. */
+async function lookWithGemini(imageDataUrl: string, key: string): Promise<{ items: SeenItem[]; notes: string }> {
+  const [, mime, data] = imageDataUrl.match(/^data:(image\/[a-z]+);base64,(.+)$/) ?? [];
+  if (!mime || !data) throw new Error("Unsupported image.");
+  let lastError: unknown = null;
+  for (const model of [...new Set(GEMINI_MODELS)]) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45000);
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: PROMPT }] }],
+          generationConfig: { temperature: 0.2, responseMimeType: "application/json", maxOutputTokens: 4000 },
+        }),
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (response.status === 404 || response.status === 400) {
+        lastError = new Error(`Gemini model ${model} answered ${response.status}.`);
+        continue; // model not available on this key: try the next one
+      }
+      if (!response.ok) throw new Error(`Gemini answered ${response.status}.`);
+      const json = (await response.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+      const text = (json.candidates?.[0]?.content?.parts ?? []).map((part) => part.text ?? "").join("");
+      return parseSeen(text);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastError ?? new Error("No Gemini model answered.");
+}
+
+async function lookAtPhoto(imageDataUrl: string): Promise<{ items: SeenItem[]; notes: string }> {
+  const gemini = process.env.GEMINI_API_KEY;
+  if (gemini) return lookWithGemini(imageDataUrl, gemini);
+  const key = process.env.AI_GATEWAY_API_KEY;
+  if (!key) throw new Error("No vision key is set (GEMINI_API_KEY or AI_GATEWAY_API_KEY).");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45000);
+  try {
+    const response = await fetch(GATEWAY, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: 3000,
+        temperature: 0.2,
+        messages: [{
+          role: "user",
+          content: [
+            { type: "image_url", image_url: { url: imageDataUrl } },
+            { type: "text", text: PROMPT },
+          ],
+        }],
+      }),
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`AI Gateway answered ${response.status}.`);
+    const data = (await response.json()) as { choices?: { message?: { content?: unknown } }[] };
+    const content = data.choices?.[0]?.message?.content;
+    const text = typeof content === "string"
+      ? content
+      : Array.isArray(content) ? content.map((part) => (part as { text?: string }).text ?? "").join("") : "";
+    return parseSeen(text);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Database rows that agree with the model's own calorie estimate are preferred over the top hit. */
+function pickMatch(candidates: Food[], estimate: SeenItem["estimate"]): Food | null {
+  if (!candidates.length) return null;
+  if (!(estimate.kcal > 0)) return candidates[0];
+  const close = candidates.slice(0, 6).find((food) => {
+    const kcal = food.per100g.kcal;
+    return kcal > 0 && Math.abs(kcal - estimate.kcal) / Math.max(estimate.kcal, 40) <= 0.45;
+  });
+  return close ?? candidates[0];
+}
+
+async function matchItem(item: SeenItem): Promise<ScannedItem> {
+  let candidates: Food[] = [];
+  try {
+    candidates = (await Promise.race([
+      searchFoods(item.search),
+      new Promise<Food[]>((_, reject) => setTimeout(() => reject(new Error("Food search timed out.")), 9000)),
+    ])).slice(0, 8);
+  } catch (error) {
+    console.error("Meal scan could not search a food.", error);
+  }
+  const match = pickMatch(candidates, item.estimate);
+  const rest = candidates.filter((food) => food !== match).slice(0, 5);
+  return { ...item, match, candidates: match ? [match, ...rest] : rest };
+}
+
+export async function scanMeal(imageDataUrl: string): Promise<{ items: ScannedItem[]; notes: string }> {
+  const seen = await lookAtPhoto(imageDataUrl);
+  const items = await Promise.all(seen.items.map(matchItem));
+  return { items, notes: seen.notes };
+}

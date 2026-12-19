@@ -133,7 +133,7 @@
               <li class="flex items-center gap-2 px-4 py-2.5">
                 <button type="button" data-diary-edit="${esc(entry.id)}" class="min-w-0 flex-1 text-left rounded-lg -mx-1 px-1 py-0.5 hover:bg-slate-800/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
                   <span class="block truncate text-sm font-medium text-slate-100">${esc(entry.name)}</span>
-                  <span class="block truncate text-xs text-slate-400">${entry.brand ? `${esc(entry.brand)} · ` : ''}${esc(entry.label || `${round1(entry.grams)} g`)} · P ${round1(n.protein)} · C ${round1(n.carbs)} · F ${round1(n.fat)}</span>
+                  <span class="block truncate text-xs text-slate-400">${entry.brand ? `${esc(entry.brand)} · ` : ''}${entry.time ? `${esc(entry.time)} · ` : ''}${esc(entry.label || `${round1(entry.grams)} g`)} · P ${round1(n.protein)} · C ${round1(n.carbs)} · F ${round1(n.fat)}</span>
                 </button>
                 <span class="text-sm font-semibold text-slate-200 tabular-nums">${fmtInt(n.kcal)}</span>
                 <button type="button" data-diary-remove="${esc(entry.id)}" aria-label="Remove ${esc(entry.name)}" class="w-8 h-8 shrink-0 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-slate-800">✕</button>
@@ -186,6 +186,14 @@
           </div>
         </div>
 
+        <button type="button" data-meal-scan class="sl-scan-cta flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left">
+          <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-950/30 text-2xl" aria-hidden="true">📸</span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-base font-bold leading-tight">Scan my plate</span>
+            <span class="block text-xs opacity-80">Snap a photo · every food and its macros, in seconds</span>
+          </span>
+          <span class="text-xl font-bold" aria-hidden="true">›</span>
+        </button>
         <div class="grid grid-cols-4 gap-2" role="group" aria-label="Log quickly">
           <button type="button" data-food-quick="search" class="sl-action"><span aria-hidden="true">🔍</span>Search</button>
           <button type="button" data-food-quick="scan" class="sl-action"><span aria-hidden="true">📷</span>Scan</button>
@@ -427,7 +435,8 @@
     Sportlab: ['Recipe avg', 'text-cyan-300'],
     'Open Food Facts': ['Label', 'text-slate-400'],
     Community: ['Community', 'text-amber-300'],
-    Custom: ['Yours', 'text-amber-300']
+    Custom: ['Yours', 'text-amber-300'],
+    Estimate: ['Photo estimate', 'text-amber-300']
   };
 
   // Branded rows from Sportlab are typical label values, not recipe averages.
@@ -843,6 +852,443 @@
     ctx.render();
   }
 
+  /* ---------- Meal scan: photo of a plate -> every food, matched to the database, editable before logging ---------- */
+
+  const TYPE_EMOJI = { protein: '🍗', grain: '🍚', vegetable: '🥦', fruit: '🍓', dairy: '🧀', fat: '🫒', sauce: '🥣', drink: '🥤', dessert: '🍰', 'mixed dish': '🍲', snack: '🥨', other: '🍽️' };
+  let scan = null; // { items, meal, time, photo }
+
+  function pickPhoto(ctx, meal) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = () => {
+      const file = input.files && input.files[0];
+      if (file) startScan(ctx, meal, file);
+    };
+    input.click();
+  }
+
+  // Shrink the photo before upload: 1280 px is plenty to tell rice from couscous, and keeps it near 200 KB.
+  function shrinkPhoto(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.naturalWidth * scale);
+        canvas.height = Math.round(img.naturalHeight * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That photo could not be opened.')); };
+      img.src = url;
+    });
+  }
+
+  function scanShell(ctx, title) {
+    closeSheet();
+    lastFocus = document.activeElement;
+    sheet = document.createElement('div');
+    sheet.id = 'diary-sheet';
+    sheet.className = 'fixed inset-0 z-50 flex items-end sm:items-center justify-center sl-sheet-backdrop';
+    sheet.innerHTML = `
+      <div role="dialog" aria-modal="true" aria-labelledby="scan-title" class="sl-sheet w-full sm:max-w-lg max-h-[94vh] flex flex-col rounded-t-3xl sm:rounded-3xl border border-slate-800 bg-slate-900 text-slate-100 shadow-2xl">
+        <div class="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
+          <h2 id="scan-title" class="font-display text-xl font-bold text-white">${title}</h2>
+          <button type="button" id="sheet-close" aria-label="Close" class="w-10 h-10 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white text-lg">✕</button>
+        </div>
+        <div id="sheet-body" class="flex-1 overflow-y-auto px-5 pb-4"></div>
+        <div id="scan-foot"></div>
+      </div>`;
+    document.body.appendChild(sheet);
+    document.documentElement.classList.add('sl-sheet-open');
+    sheet.addEventListener('click', event => { if (event.target === sheet) closeSheet(); });
+    sheet.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); closeSheet(); } });
+    sheet.querySelector('#sheet-close').onclick = closeSheet;
+    return sheet.querySelector('#sheet-body');
+  }
+
+  function nowTime() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  async function startScan(ctx, meal, file) {
+    const body = scanShell(ctx, 'Meal scan');
+    let photo;
+    try { photo = await shrinkPhoto(file); } catch (error) { body.innerHTML = `<p class="py-6 text-sm text-rose-300">${esc_(error.message)}</p>`; return; }
+    if (!sheet) return;
+    body.innerHTML = `
+      <div class="sl-scan-photo relative overflow-hidden rounded-2xl border border-slate-800">
+        <img src="${photo}" alt="Your meal" class="block max-h-64 w-full object-cover">
+        <div class="sl-scan-beam" aria-hidden="true"></div>
+      </div>
+      <p role="status" class="mt-4 text-center text-sm font-semibold text-cyan-200">Finding every food on your plate…</p>
+      <p class="mt-1 text-center text-xs text-slate-500">Matching each one to the food database. About 10 seconds.</p>`;
+    try {
+      const response = await fetch('/api/food/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: photo })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!sheet) return;
+      if (response.status === 401) {
+        body.innerHTML = `
+          <div class="py-6 text-center space-y-3">
+            <p class="text-3xl" aria-hidden="true">🔐</p>
+            <p class="text-sm text-slate-200">Sign in to scan your meals. It is free.</p>
+            <button type="button" id="scan-signin" class="sl-btn rounded-xl bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950">Sign in</button>
+          </div>`;
+        body.querySelector('#scan-signin').onclick = () => {
+          closeSheet();
+          const tab = document.querySelector('[data-main-tab="profile"]');
+          if (tab) tab.click();
+        };
+        return;
+      }
+      if (!response.ok) throw new Error(data.error || 'Meal scan failed.');
+      ctx.track('meal_scanned');
+      scan = {
+        ctx,
+        meal,
+        time: nowTime(),
+        photo,
+        notes: data.notes || '',
+        items: (data.items || []).map(item => fromScanned(item))
+      };
+      renderScan(ctx);
+    } catch (error) {
+      if (!sheet) return;
+      body.innerHTML = `
+        <div class="py-6 text-center space-y-3">
+          <p class="text-sm text-rose-300">${esc_(navigator.onLine === false ? 'You are offline. Meal scan needs a connection.' : error.message)}</p>
+          <button type="button" id="scan-retry" class="rounded-xl border border-cyan-400/40 px-4 py-2 text-sm font-semibold text-cyan-200">Try another photo</button>
+        </div>`;
+      body.querySelector('#scan-retry').onclick = () => pickPhoto(ctx, meal);
+    }
+  }
+
+  function estimateFood(item) {
+    return cleanFood({ id: `scan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name: item.name, brand: '', source: 'Estimate', per100g: item.estimate || {}, servings: [] });
+  }
+
+  function fromScanned(item) {
+    const candidates = (item.candidates || []).map(cleanFood);
+    const food = item.match ? cleanFood(item.match) : estimateFood(item);
+    return {
+      key: Math.random().toString(36).slice(2, 9),
+      name: item.name,
+      type: item.type || 'other',
+      portion: item.portion || '',
+      confidence: Number(item.confidence) || 0,
+      partlyHidden: !!item.partlyHidden,
+      alternatives: item.alternatives || [],
+      text: item.text || '',
+      estimate: item.estimate || null,
+      grams: Math.max(1, Math.round(num(item.grams) || 100)),
+      food,
+      matched: !!item.match,
+      candidates,
+      include: true,
+      open: !item.match || Number(item.confidence) < 0.6
+    };
+  }
+
+  function matchBadge(item) {
+    if (!item.matched) return ['Photo estimate', 'bg-amber-400/15 text-amber-200'];
+    const src = item.food.source;
+    if (src === 'USDA' || src === 'Sportlab') return ['Verified', 'bg-cyan-400/15 text-cyan-200'];
+    if (src === 'Open Food Facts') return ['Label data', 'bg-slate-700/60 text-slate-200'];
+    return ['Member-added', 'bg-amber-400/15 text-amber-200'];
+  }
+
+  function scanTotals() {
+    return scan.items.filter(i => i.include).reduce((t, i) => {
+      const n = scaled(i.food.per100g, i.grams);
+      t.kcal += n.kcal; t.protein += n.protein; t.carbs += n.carbs; t.fat += n.fat; t.count += 1;
+      return t;
+    }, { kcal: 0, protein: 0, carbs: 0, fat: 0, count: 0 });
+  }
+
+  function itemCard(item, index) {
+    const n = scaled(item.food.per100g, item.grams);
+    const [badge, badgeClass] = matchBadge(item);
+    const unsure = item.confidence < 0.6;
+    return `
+      <li class="sl-scan-item rounded-2xl border ${item.include ? 'border-slate-800 bg-slate-950' : 'border-slate-800/60 bg-slate-950/40 opacity-60'} p-3" data-scan-item="${index}">
+        <div class="flex items-start gap-3">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-lg" aria-hidden="true">${TYPE_EMOJI[item.type] || '🍽️'}</span>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-sm font-bold text-white">${esc_(item.name)}</span>
+              <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold ${badgeClass}">${badge}</span>
+              ${unsure ? '<span class="rounded-full bg-rose-400/15 px-2 py-0.5 text-[10px] font-semibold text-rose-200">Check this</span>' : ''}
+            </div>
+            <p class="mt-0.5 truncate text-xs text-slate-400">${esc_(item.type)}${item.portion ? ` · ${esc_(item.portion)}` : ''}${item.partlyHidden ? ' · partly hidden' : ''}</p>
+            <p class="truncate text-[11px] text-slate-500">${item.matched ? `Matched: ${esc_(item.food.name)}${item.food.brand ? ` (${esc_(item.food.brand)})` : ''}` : 'Not in the database yet: using the photo estimate'}</p>
+          </div>
+          <label class="flex h-8 items-center gap-1 text-[11px] text-slate-400"><input type="checkbox" data-scan-include="${index}" ${item.include ? 'checked' : ''} class="h-4 w-4 accent-cyan-400"><span class="sr-only">Include ${esc_(item.name)}</span></label>
+        </div>
+        <div class="mt-3 flex items-center gap-2">
+          <button type="button" data-scan-step="${index}" data-step="-10" aria-label="10 grams less" class="h-9 w-9 shrink-0 rounded-xl border border-slate-700 text-lg text-slate-200">−</button>
+          <label class="relative w-24 shrink-0">
+            <span class="sr-only">Grams of ${esc_(item.name)}</span>
+            <input type="number" inputmode="decimal" min="1" max="3000" step="1" value="${item.grams}" data-scan-grams="${index}" class="h-9 w-full rounded-xl border border-slate-700 bg-slate-900 pl-3 pr-7 text-sm font-semibold text-white tabular-nums outline-none focus:border-cyan-400">
+            <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-500">g</span>
+          </label>
+          <button type="button" data-scan-step="${index}" data-step="10" aria-label="10 grams more" class="h-9 w-9 shrink-0 rounded-xl border border-slate-700 text-lg text-slate-200">+</button>
+          <span class="ml-auto text-right tabular-nums" data-scan-macros="${index}">
+            <span class="block text-sm font-bold text-white">${fmtInt(n.kcal)} kcal</span>
+            <span class="block text-[11px] text-slate-400">P ${round1(n.protein)} · C ${round1(n.carbs)} · F ${round1(n.fat)}</span>
+          </span>
+        </div>
+        <details class="sl-scan-fix mt-2" ${item.open ? 'open' : ''}>
+          <summary class="cursor-pointer text-xs font-semibold text-cyan-300">Not right? Change the match</summary>
+          <div class="mt-2 space-y-2">
+            ${item.candidates.length ? `
+              <ul class="space-y-1">
+                ${item.candidates.map((food, ci) => `
+                  <li><button type="button" data-scan-pick="${index}" data-pick="${ci}" class="flex w-full items-center gap-2 rounded-xl border ${food.id === item.food.id ? 'border-cyan-400/60 bg-cyan-400/10' : 'border-slate-800 bg-slate-900'} px-3 py-2 text-left">
+                    <span class="min-w-0 flex-1 truncate text-xs text-slate-100">${esc_(food.name)}${food.brand ? ` <span class="text-slate-500">· ${esc_(food.brand)}</span>` : ''}</span>
+                    <span class="shrink-0 text-[10px] font-semibold uppercase ${sourceTag(food)[1]}">${esc_(sourceTag(food)[0])}</span>
+                    <span class="shrink-0 text-[11px] text-slate-400 tabular-nums">${fmtInt(food.per100g.kcal)}/100g</span>
+                  </button></li>`).join('')}
+              </ul>` : ''}
+            ${item.alternatives.length ? `
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] text-slate-500">Could also be:</span>
+                ${item.alternatives.map(alt => `<button type="button" data-scan-alt="${index}" data-q="${esc_(alt)}" class="rounded-full border border-slate-700 px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-400">${esc_(alt)}</button>`).join('')}
+              </div>` : ''}
+            <form data-scan-search="${index}" class="flex gap-2">
+              <input name="q" type="search" maxlength="80" placeholder="Search by name or barcode number" class="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400">
+              <button type="submit" class="rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-white">Find</button>
+            </form>
+            <p class="text-[11px] text-slate-500" data-scan-status="${index}" role="status"></p>
+          </div>
+        </details>
+      </li>`;
+  }
+
+  function renderScan(ctx) {
+    if (!sheet || !scan) return;
+    const body = sheet.querySelector('#sheet-body');
+    const keepScroll = body.scrollTop;
+    body.innerHTML = `
+      <div class="flex items-center gap-3">
+        <img src="${scan.photo}" alt="" class="h-16 w-16 shrink-0 rounded-xl object-cover">
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-semibold text-white">${scan.items.length ? `Found ${scan.items.length} ${scan.items.length === 1 ? 'food' : 'foods'}` : 'No food found in this photo'}</p>
+          <p class="text-xs text-slate-400">Portions are estimates from the photo. Adjust grams for accuracy.</p>
+        </div>
+      </div>
+      <div class="mt-3 grid grid-cols-2 gap-2">
+        <label class="text-[11px] text-slate-400">Meal
+          <select id="scan-meal" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-semibold text-cyan-300">
+            ${MEALS.map(m => `<option value="${m}" ${m === scan.meal ? 'selected' : ''}>${m}</option>`).join('')}
+          </select>
+        </label>
+        <label class="text-[11px] text-slate-400">Time
+          <input id="scan-time" type="time" value="${scan.time}" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-semibold text-white">
+        </label>
+      </div>
+      <ul class="mt-3 space-y-2">${scan.items.map(itemCard).join('')}</ul>
+      <section class="mt-3 rounded-2xl border border-dashed border-slate-700 p-3" aria-labelledby="scan-missing-title">
+        <h3 id="scan-missing-title" class="text-sm font-bold text-white">Missed something?</h3>
+        <p class="text-[11px] text-slate-400">Oil, a drink, a sauce, a dessert… add it so nothing is left out.</p>
+        <form id="scan-add" class="mt-2 flex gap-2">
+          <input name="q" type="search" maxlength="80" placeholder="Food name or barcode number" class="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-400">
+          <button type="submit" class="rounded-xl bg-cyan-400 px-3 py-2 text-sm font-semibold text-slate-950">Add</button>
+        </form>
+        <p id="scan-add-status" class="mt-1 text-[11px] text-slate-500" role="status"></p>
+        <ul id="scan-add-results" class="mt-1 space-y-1"></ul>
+      </section>
+      <button type="button" id="scan-again" class="mt-3 w-full rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200">📸 Scan another photo</button>`;
+    body.scrollTop = keepScroll;
+    renderFoot(ctx);
+    bindScan(ctx, body);
+  }
+
+  function renderFoot(ctx) {
+    ctx = ctx || (scan && scan.ctx);
+    const foot = sheet && sheet.querySelector('#scan-foot');
+    if (!foot) return;
+    const t = scanTotals();
+    foot.className = 'border-t border-slate-800 bg-slate-900/95 px-5 py-3';
+    foot.innerHTML = `
+      <div class="mb-2 flex items-baseline justify-between text-xs tabular-nums">
+        <span class="font-display text-xl font-bold text-white">${fmtInt(t.kcal)} <span class="text-xs font-semibold text-slate-400">kcal</span></span>
+        <span class="text-slate-400">P <b class="text-white">${round1(t.protein)}</b> · C <b class="text-white">${round1(t.carbs)}</b> · F <b class="text-white">${round1(t.fat)}</b> g</span>
+      </div>
+      <button type="button" id="scan-save" ${t.count ? '' : 'disabled'} class="sl-btn w-full rounded-xl bg-cyan-400 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-40">Log ${t.count} ${t.count === 1 ? 'item' : 'items'} to ${esc_(scan.meal)}</button>`;
+    foot.querySelector('#scan-save').onclick = () => saveScan(ctx);
+  }
+
+  function updateItemLive(index) {
+    const item = scan.items[index];
+    const el = sheet.querySelector(`[data-scan-macros="${index}"]`);
+    if (el) {
+      const n = scaled(item.food.per100g, item.grams);
+      el.innerHTML = `<span class="block text-sm font-bold text-white">${fmtInt(n.kcal)} kcal</span><span class="block text-[11px] text-slate-400">P ${round1(n.protein)} · C ${round1(n.carbs)} · F ${round1(n.fat)}</span>`;
+    }
+    renderFoot();
+  }
+
+  async function lookup(q) {
+    const code = q.replace(/\s+/g, '');
+    if (/^\d{6,14}$/.test(code)) {
+      const response = await fetch(`/api/food/barcode?code=${code}`);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'No food found for this barcode.');
+      return [cleanFood(data.food)];
+    }
+    const response = await fetch(`/api/food/search?q=${encodeURIComponent(q)}`);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Search failed.');
+    return (data.foods || []).map(cleanFood).slice(0, 6);
+  }
+
+  function useFood(item, food) {
+    item.food = food;
+    item.matched = true;
+    if (!item.candidates.some(c => c.id === food.id)) item.candidates = [food].concat(item.candidates).slice(0, 6);
+    item.open = false;
+  }
+
+  function bindScan(ctx, body) {
+    body.querySelector('#scan-meal').onchange = event => { scan.meal = event.target.value; renderFoot(ctx); };
+    body.querySelector('#scan-time').onchange = event => { scan.time = event.target.value || nowTime(); };
+    body.querySelector('#scan-again').onclick = () => pickPhoto(ctx, scan.meal);
+    body.querySelectorAll('[data-scan-include]').forEach(box => {
+      box.onchange = () => { scan.items[Number(box.dataset.scanInclude)].include = box.checked; renderScan(ctx); };
+    });
+    body.querySelectorAll('[data-scan-grams]').forEach(input => {
+      input.oninput = () => {
+        const index = Number(input.dataset.scanGrams);
+        const g = num(input.value);
+        if (g > 0 && g <= 3000) { scan.items[index].grams = Math.round(g); updateItemLive(index); }
+      };
+    });
+    body.querySelectorAll('[data-scan-step]').forEach(button => {
+      button.onclick = () => {
+        const index = Number(button.dataset.scanStep);
+        const item = scan.items[index];
+        item.grams = Math.min(3000, Math.max(1, item.grams + Number(button.dataset.step)));
+        const input = body.querySelector(`[data-scan-grams="${index}"]`);
+        if (input) input.value = item.grams;
+        updateItemLive(index);
+        try { if (navigator.vibrate) navigator.vibrate(5); } catch (error) { /* unsupported */ }
+      };
+    });
+    body.querySelectorAll('[data-scan-pick]').forEach(button => {
+      button.onclick = () => {
+        const item = scan.items[Number(button.dataset.scanPick)];
+        useFood(item, item.candidates[Number(button.dataset.pick)]);
+        renderScan(ctx);
+      };
+    });
+    const searchInto = async (index, q) => {
+      const status = body.querySelector(`[data-scan-status="${index}"]`);
+      if (q.length < 2) return;
+      if (status) status.textContent = 'Searching…';
+      try {
+        const foods = await lookup(q);
+        if (!sheet) return;
+        const item = scan.items[index];
+        if (!foods.length) { if (status) status.textContent = `Nothing found for “${q}”. Try another name.`; return; }
+        item.candidates = foods;
+        item.open = true;
+        if (/^\d{6,14}$/.test(q.replace(/\s+/g, ''))) useFood(item, foods[0]);
+        renderScan(ctx);
+      } catch (error) {
+        if (status) status.textContent = error.message;
+      }
+    };
+    body.querySelectorAll('[data-scan-alt]').forEach(button => {
+      button.onclick = () => {
+        const index = Number(button.dataset.scanAlt);
+        scan.items[index].name = button.dataset.q.charAt(0).toUpperCase() + button.dataset.q.slice(1);
+        searchInto(index, button.dataset.q);
+      };
+    });
+    body.querySelectorAll('[data-scan-search]').forEach(form => {
+      form.onsubmit = event => {
+        event.preventDefault();
+        searchInto(Number(form.dataset.scanSearch), form.elements.q.value.trim());
+      };
+    });
+    const addForm = body.querySelector('#scan-add');
+    addForm.onsubmit = async event => {
+      event.preventDefault();
+      const q = addForm.elements.q.value.trim();
+      const status = body.querySelector('#scan-add-status');
+      const list = body.querySelector('#scan-add-results');
+      if (q.length < 2) return;
+      status.textContent = 'Searching…';
+      try {
+        const foods = await lookup(q);
+        if (!sheet) return;
+        status.textContent = foods.length ? 'Tap the one you had:' : `Nothing found for “${q}”.`;
+        list.innerHTML = foods.map((food, i) => `
+          <li><button type="button" data-scan-addpick="${i}" class="flex w-full items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-left">
+            <span class="min-w-0 flex-1 truncate text-xs text-slate-100">${esc_(food.name)}${food.brand ? ` <span class="text-slate-500">· ${esc_(food.brand)}</span>` : ''}</span>
+            <span class="shrink-0 text-[10px] font-semibold uppercase ${sourceTag(food)[1]}">${esc_(sourceTag(food)[0])}</span>
+            <span class="shrink-0 text-[11px] text-slate-400 tabular-nums">${fmtInt(food.per100g.kcal)}/100g</span>
+          </button></li>`).join('');
+        list.querySelectorAll('[data-scan-addpick]').forEach(button => {
+          button.onclick = () => {
+            const food = foods[Number(button.dataset.scanAddpick)];
+            const serving = food.servings[0];
+            scan.items.push({
+              key: Math.random().toString(36).slice(2, 9), name: food.name, type: 'other', portion: serving ? serving.label : '',
+              confidence: 1, partlyHidden: false, alternatives: [], text: '', estimate: null,
+              grams: Math.round(serving ? serving.grams : 100), food, matched: true, candidates: foods, include: true, open: false, added: true
+            });
+            renderScan(ctx);
+          };
+        });
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    };
+  }
+
+  function saveScan(ctx) {
+    const { state, todayISO } = ctx;
+    ensure(state, todayISO);
+    const chosen = scan.items.filter(i => i.include && i.grams > 0);
+    if (!chosen.length) return;
+    const list = state.diary[state.diaryDate] || (state.diary[state.diaryDate] = []);
+    chosen.forEach((item, i) => {
+      const food = item.food;
+      list.push({
+        id: `e-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+        meal: scan.meal,
+        time: scan.time,
+        foodId: food.id,
+        name: item.matched ? food.name : item.name,
+        brand: food.brand || '',
+        source: item.matched ? food.source : 'Estimate',
+        grams: Math.round(item.grams),
+        label: `${Math.round(item.grams)} g`,
+        per100g: { kcal: food.per100g.kcal, protein: food.per100g.protein, carbs: food.per100g.carbs, fat: food.per100g.fat },
+        servings: food.servings || [],
+        scanned: true
+      });
+    });
+    const total = scanTotals();
+    const meal = scan.meal;
+    ctx.track('food_logged');
+    ctx.save();
+    scan = null;
+    closeSheet();
+    ctx.render();
+    try { if (navigator.vibrate) navigator.vibrate([10, 40, 10]); } catch (error) { /* unsupported */ }
+    if (window.SportlabWellness && window.SportlabWellness.toast) window.SportlabWellness.toast(`Logged ${chosen.length} ${chosen.length === 1 ? 'item' : 'items'} to ${meal} · ${fmtInt(total.kcal)} kcal`);
+  }
+
   function bind(ctx) {
     const { state, todayISO } = ctx;
     document.querySelectorAll('[data-diary-day]').forEach(button => {
@@ -868,6 +1314,9 @@
     const logMeal = () => (state.diaryDate === todayISO() ? mealForNow() : 'Snacks');
     document.querySelectorAll('[data-food-quick]').forEach(button => {
       button.onclick = () => openSheet(ctx, logMeal(), null, button.getAttribute('data-food-quick'));
+    });
+    document.querySelectorAll('[data-meal-scan]').forEach(button => {
+      button.onclick = () => pickPhoto(ctx, logMeal());
     });
     const recents = recentLogs(state, todayISO);
     document.querySelectorAll('[data-log-again]').forEach(button => {

@@ -15,6 +15,7 @@ export const trackedEvents = [
   "friend_added",
   "leaderboard_viewed",
   "plan_created",
+  "meal_scanned",
 ] as const;
 
 export type TrackedEvent = (typeof trackedEvents)[number];
