@@ -63,7 +63,18 @@ export function parseSeen(raw: string): { items: SeenItem[]; notes: string } {
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
   if (start < 0 || end < start) throw new Error("The model did not return JSON.");
-  const data = JSON.parse(raw.slice(start, end + 1)) as { items?: unknown[]; notes?: unknown };
+  const body = raw.slice(start, end + 1);
+  let data: { items?: unknown[]; notes?: unknown };
+  try {
+    data = JSON.parse(body);
+  } catch {
+    // Repair the usual small slips: trailing commas, comments, single-quoted keys.
+    const repaired = body
+      .replace(/\/\/[^\n"]*$/gm, "")
+      .replace(/,\s*([}\]])/g, "$1")
+      .replace(/([{,]\s*)'([^'"]+)'\s*:/g, '$1"$2":');
+    data = JSON.parse(repaired);
+  }
   const items = (Array.isArray(data.items) ? data.items : []).slice(0, 20).flatMap((value): SeenItem[] => {
     const item = (value ?? {}) as Record<string, unknown>;
     const name = cleanText(item.name, 80);
@@ -92,6 +103,36 @@ export function parseSeen(raw: string): { items: SeenItem[]; notes: string } {
 }
 
 const GEMINI_MODELS = [process.env.GEMINI_MODEL, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash"].filter(Boolean) as string[];
+const GEMINI_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    items: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          name: { type: "STRING" },
+          type: { type: "STRING", enum: [...FOOD_TYPES] },
+          grams: { type: "NUMBER" },
+          portion: { type: "STRING" },
+          confidence: { type: "NUMBER" },
+          partlyHidden: { type: "BOOLEAN" },
+          search: { type: "STRING" },
+          alternatives: { type: "ARRAY", items: { type: "STRING" } },
+          text: { type: "STRING" },
+          estimate: {
+            type: "OBJECT",
+            properties: { kcal: { type: "NUMBER" }, protein: { type: "NUMBER" }, carbs: { type: "NUMBER" }, fat: { type: "NUMBER" } },
+            required: ["kcal", "protein", "carbs", "fat"],
+          },
+        },
+        required: ["name", "type", "grams", "search", "estimate"],
+      },
+    },
+    notes: { type: "STRING" },
+  },
+  required: ["items"],
+};
 let geminiModel: string | null = null; // the model that answered last, tried first next time
 
 /** Newest Flash models this key may use, from Google's own list. */
@@ -137,6 +178,7 @@ async function lookWithGemini(imageDataUrl: string, key: string): Promise<{ item
             responseMimeType: "application/json",
             maxOutputTokens: 6000,
             thinkingConfig: { thinkingLevel: "low" },
+            responseSchema: GEMINI_SCHEMA,
           },
         }),
         signal: controller.signal,
@@ -163,8 +205,15 @@ async function lookWithGemini(imageDataUrl: string, key: string): Promise<{ item
       }
       const json = (await response.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
       const text = (json.candidates?.[0]?.content?.parts ?? []).map((part) => part.text ?? "").join("");
+      let parsed: { items: SeenItem[]; notes: string };
+      try {
+        parsed = parseSeen(text);
+      } catch (error) {
+        lastError = error;
+        continue; // unreadable answer: ask the next model
+      }
       geminiModel = model;
-      return parseSeen(text);
+      return parsed;
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") {
         lastError = new Error(`Gemini model ${model} took too long.`);
