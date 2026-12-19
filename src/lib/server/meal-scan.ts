@@ -113,10 +113,14 @@ async function lookWithGemini(imageDataUrl: string, key: string): Promise<{ item
         cache: "no-store",
       });
       if (response.status === 404 || response.status === 400) {
-        lastError = new Error(`Gemini model ${model} answered ${response.status}.`);
+        const detail = await response.text().catch(() => "");
+        lastError = new Error(`Gemini model ${model} answered ${response.status}: ${detail.slice(0, 300)}`);
         continue; // model not available on this key: try the next one
       }
-      if (!response.ok) throw new Error(`Gemini answered ${response.status}.`);
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        throw new Error(`Gemini answered ${response.status}: ${detail.slice(0, 300)}`);
+      }
       const json = (await response.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
       const text = (json.candidates?.[0]?.content?.parts ?? []).map((part) => part.text ?? "").join("");
       return parseSeen(text);

@@ -54,7 +54,8 @@ export async function POST(request: Request) {
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Meal scan failed.", error);
-    return Response.json({ error: "Meal scan is unavailable right now. Try again in a moment." }, { status: 503 });
+    const detail = operator && error instanceof Error ? { detail: error.message } : {};
+    return Response.json({ error: "Meal scan is unavailable right now. Try again in a moment.", ...detail }, { status: 503 });
   }
 }
 
