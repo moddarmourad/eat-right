@@ -935,7 +935,7 @@
         <div class="sl-scan-beam" aria-hidden="true"></div>
       </div>
       <p role="status" class="mt-4 text-center text-sm font-semibold text-cyan-200">Finding every food on your plate…</p>
-      <p class="mt-1 text-center text-xs text-slate-500">Matching each one to the food database. About 10 seconds.</p>`;
+      <p class="mt-1 text-center text-xs text-slate-500">Matching each one to the food database. This takes about 20–30 seconds.</p>`;
     try {
       const response = await fetch('/api/food/scan', {
         method: 'POST',

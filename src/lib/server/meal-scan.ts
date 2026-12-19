@@ -216,15 +216,37 @@ async function lookAtPhoto(imageDataUrl: string): Promise<{ items: SeenItem[]; n
   }
 }
 
-/** Database rows that agree with the model's own calorie estimate are preferred over the top hit. */
-function pickMatch(candidates: Food[], estimate: SeenItem["estimate"]): Food | null {
-  if (!candidates.length) return null;
-  if (!(estimate.kcal > 0)) return candidates[0];
-  const close = candidates.slice(0, 6).find((food) => {
+const STOP = new Set(["and", "with", "the", "of", "in", "a", "raw", "cooked", "fresh", "style", "plain"]);
+function words(text: string): string[] {
+  return text.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(" ").filter((w) => w.length > 2 && !STOP.has(w));
+}
+
+/**
+ * Pick the best database row: it must share a real word with what was seen, and among those,
+ * verified sources (USDA, Sportlab) whose calories agree with the model's estimate win.
+ */
+export function pickMatch(candidates: Food[], item: SeenItem): Food | null {
+  const seen = new Set([...words(item.name), ...words(item.search)]);
+  const pool = candidates.slice(0, 8);
+  // Reference calories: the model's estimate blended with the median of same-named database rows,
+  // so one odd row or one off estimate cannot decide alone.
+  const named = pool.filter((food) => words(`${food.name} ${food.brand}`).some((w) => seen.has(w)) && food.per100g.kcal > 0)
+    .map((food) => food.per100g.kcal).sort((a, b) => a - b);
+  const median = named.length ? named[Math.floor(named.length / 2)] : 0;
+  const est = item.estimate.kcal > 0 && median > 0 ? (item.estimate.kcal + median) / 2 : item.estimate.kcal || median;
+  const scored = pool.map((food, rank) => {
+    const name = words(`${food.name} ${food.brand}`);
+    const overlap = name.filter((w) => seen.has(w)).length;
     const kcal = food.per100g.kcal;
-    return kcal > 0 && Math.abs(kcal - estimate.kcal) / Math.max(estimate.kcal, 40) <= 0.45;
+    const off = est > 0 && kcal > 0 ? Math.abs(kcal - est) / Math.max(est, 40) : 0;
+    const verified = food.source === "USDA" || food.source === "Sportlab";
+    const score = overlap * 2 + (verified ? 1.5 : 0) - Math.min(off, 2) * 2.5 - rank * 0.25 - (name.length > 8 ? 0.5 : 0);
+    return { food, overlap, off, score };
   });
-  return close ?? candidates[0];
+  const usable = scored.filter((row) => row.overlap > 0 && row.off <= 0.6);
+  if (!usable.length) return null; // nothing trustworthy: keep the photo estimate
+  usable.sort((a, b) => b.score - a.score);
+  return usable[0].food;
 }
 
 async function matchItem(item: SeenItem): Promise<ScannedItem> {
@@ -237,7 +259,7 @@ async function matchItem(item: SeenItem): Promise<ScannedItem> {
   } catch (error) {
     console.error("Meal scan could not search a food.", error);
   }
-  const match = pickMatch(candidates, item.estimate);
+  const match = pickMatch(candidates, item);
   const rest = candidates.filter((food) => food !== match).slice(0, 5);
   return { ...item, match, candidates: match ? [match, ...rest] : rest };
 }
