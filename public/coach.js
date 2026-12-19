@@ -288,11 +288,16 @@
         if (!planner) return false;
         const e = planner.find(state, action.eventId);
         if (!e) { toast('That item is no longer in your plan.'); return false; }
-        if (!action.date || e.date) {
-          planner.update(ctx, e.id, Object.assign({ time: action.time }, action.date ? { date: action.date } : {}));
+        if (action.permanent) {
+          if (e.date) return false; // one-time items have no "from now on"
+          planner.update(ctx, e.id, { time: action.time });
+        } else if (e.date) {
+          planner.update(ctx, e.id, { time: action.time, date: action.toDate || e.date });
+        } else if (action.fromDate && action.toDate) {
+          planner.skip(ctx, e.id, action.fromDate);
+          planner.add(ctx, { type: e.type, title: e.title, minutes: e.minutes, remind: e.remind, time: action.time, date: action.toDate });
         } else {
-          planner.skip(ctx, e.id, action.date);
-          planner.add(ctx, { type: e.type, title: e.title, minutes: e.minutes, remind: e.remind, time: action.time, date: action.date });
+          return false;
         }
         return true;
       }

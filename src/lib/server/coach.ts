@@ -12,7 +12,7 @@ export interface ChatMessage { role: "user" | "coach"; text: string }
 
 export type CoachAction =
   | { kind: "add_event"; label: string; type: string; title: string; time: string; minutes: number; remind: number; date?: string; days?: number[] }
-  | { kind: "move_event"; label: string; eventId: string; time: string; date?: string }
+  | { kind: "move_event"; label: string; eventId: string; time: string; fromDate?: string; toDate?: string; permanent?: boolean }
   | { kind: "skip_event"; label: string; eventId: string; date: string }
   | { kind: "log_food"; label: string; meal: string; name: string; grams: number; kcal: number; protein: number; carbs: number; fat: number }
   | { kind: "start_workout"; label: string; sport: string; duration: string; location: string; level: string };
@@ -42,7 +42,9 @@ Safety (always):
 Actions (the app shows each as a card with an Apply button; nothing changes until they tap it):
 - When the member asks you to change, add, move, skip, log or start something, or when one clear action would obviously help, include it in "actions" (max 3). Never claim you already changed something: say "Tap Apply to …".
 - add_event: new plan item. Fill type (walk, workout, meal, shake, water, stretch, sleep, weigh, pill, custom), title, time, minutes, remind (-1 off, 0 at the time, or minutes before: 5, 10, 15, 30, 60). For a one-time item set date (YYYY-MM-DD). For a weekly item set days (0=Sunday ... 6=Saturday) and leave date empty.
-- move_event: change the time of an existing item. eventId must be an id from MEMBER DATA. With date: only that day (the regular item is skipped that day and a one-time copy is added). Without date: from now on.
+- move_event: move an existing item (eventId from MEMBER DATA) to a new time and/or day.
+  - Usual case, one occurrence: set fromDate (the day it was planned, YYYY-MM-DD), toDate (the new day; the same as fromDate when only the time changes) and time. That day is skipped and a one-time copy is added on toDate.
+  - Only when the member clearly asks to change it for good ("from now on", "every week"): set permanent true and time, no dates.
 - skip_event: skip an existing item on one date. eventId from MEMBER DATA and date.
 - log_food: add food to today's diary. meal is Breakfast, Lunch, Dinner or Snacks; grams is the whole portion; kcal, protein, carbs and fat are totals for that portion (realistic estimates).
 - start_workout: build and open a guided session now. sport must be one they own or a free one (Weightlifting, HIIT); duration is 20 min, 30 min, 45 min or 60 min; location Home or Gym; level Beginner, Intermediate or Advanced.
@@ -69,6 +71,9 @@ const SCHEMA = {
           minutes: { type: "NUMBER" },
           remind: { type: "NUMBER" },
           date: { type: "STRING" },
+          fromDate: { type: "STRING" },
+          toDate: { type: "STRING" },
+          permanent: { type: "BOOLEAN" },
           days: { type: "ARRAY", items: { type: "INTEGER" } },
           meal: { type: "STRING", enum: MEALS },
           name: { type: "STRING" },
@@ -127,8 +132,14 @@ export function cleanActions(raw: unknown, today: string, eventIds: Set<string>,
       });
     } else if (a.kind === "move_event") {
       if (typeof a.eventId !== "string" || !eventIds.has(a.eventId) || !isTime(a.time)) continue;
-      const date = okDate(a.date);
-      out.push({ kind: "move_event", label, eventId: a.eventId, time: a.time, ...(date ? { date } : {}) });
+      if (a.permanent === true && !a.fromDate && !a.toDate) {
+        out.push({ kind: "move_event", label, eventId: a.eventId, time: a.time, permanent: true });
+        continue;
+      }
+      const toDate = okDate(a.toDate) ?? okDate(a.date);
+      const fromDate = okDate(a.fromDate) ?? toDate;
+      if (!toDate || !fromDate) continue; // never turn a one-off move into a permanent change by accident
+      out.push({ kind: "move_event", label, eventId: a.eventId, time: a.time, fromDate, toDate });
     } else if (a.kind === "skip_event") {
       const date = okDate(a.date);
       if (typeof a.eventId !== "string" || !eventIds.has(a.eventId) || !date) continue;
