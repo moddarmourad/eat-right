@@ -17,6 +17,7 @@ import { getUserMemberships } from "@/lib/server/purchases";
 import { supabaseAdminRequest } from "@/lib/server/supabase";
 import { authCallbackUrl, newPkce } from "@/lib/server/pkce";
 import { getRequestOrigin } from "@/lib/server/supabase";
+import { AuthLinkError, ownAuthEmails, sendResetEmail, sendSignupEmail, tooManyAuthEmails } from "@/lib/server/auth-links";
 
 function friendlyAuthError(message: string): string {
   if (/invalid login credentials/i.test(message)) {
@@ -136,6 +137,16 @@ export async function POST(request: Request) {
       return Response.json({ error: "Enter the email you signed up with." }, { status: 400 });
     }
     const origin = getRequestOrigin(request);
+    if (ownAuthEmails()) {
+      if (tooManyAuthEmails(resetEmail)) return Response.json({ error: "Too many requests. Wait a few minutes and try again." }, { status: 429 });
+      try {
+        await sendResetEmail(origin, resetEmail);
+        return Response.json({ ok: true }, { headers: noStoreHeaders() });
+      } catch (error) {
+        console.error("Sportlab reset email failed.", error);
+        return Response.json({ error: "Could not send the email. Try again shortly." }, { status: 503 });
+      }
+    }
     const pkce = newPkce(origin);
     try {
       const redirect = encodeURIComponent(authCallbackUrl(origin, "reset"));
@@ -194,6 +205,21 @@ export async function POST(request: Request) {
   }
   if (body.mode === "signup" && (!name || name.length > 60)) {
     return Response.json({ error: "Enter your name (up to 60 characters)." }, { status: 400 });
+  }
+
+  if (body.mode === "signup" && ownAuthEmails()) {
+    // Sportlab's own confirmation email (from getsportlab.com); its link signs the user straight in.
+    if (tooManyAuthEmails(email)) return Response.json({ error: "Too many requests. Wait a few minutes and try again." }, { status: 429 });
+    try {
+      await sendSignupEmail(getRequestOrigin(request), { email, password, name });
+      return Response.json({ user: null, confirmationRequired: true }, { status: 202, headers: noStoreHeaders() });
+    } catch (error) {
+      if (error instanceof AuthLinkError && error.status >= 400 && error.status < 500) {
+        return Response.json({ error: friendlyAuthError(error.message) }, { status: error.status === 422 ? 409 : error.status });
+      }
+      console.error("Sportlab sign-up email failed.", error);
+      return Response.json({ error: "Could not send the confirmation email. Try again shortly." }, { status: 503 });
+    }
   }
 
   try {

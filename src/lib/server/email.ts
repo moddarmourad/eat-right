@@ -180,3 +180,36 @@ export function sendRenewalReminderEmail(input: {
     }
   );
 }
+
+/** Sign-up confirmation and password reset, sent by Sportlab instead of Supabase's own mailer. */
+export async function sendAuthEmail(input: {
+  to: string;
+  kind: "confirm" | "reset";
+  link: string;
+  name?: string;
+}): Promise<void> {
+  const hi = firstName(input.name);
+  const email: Email =
+    input.kind === "confirm"
+      ? {
+          to: input.to,
+          subject: "Confirm your Sportlab account",
+          heading: hi ? `One tap to finish, ${hi}` : "One tap to finish",
+          paragraphs: [
+            "Confirm your email to activate your Sportlab account. The button signs you straight in.",
+            "The link works once and expires soon. If you did not sign up for Sportlab, you can ignore this email.",
+          ],
+          button: { label: "Confirm and open Sportlab", url: input.link },
+        }
+      : {
+          to: input.to,
+          subject: "Reset your Sportlab password",
+          heading: "Set a new password",
+          paragraphs: [
+            "Tap the button to choose a new password for your Sportlab account.",
+            "The link works once and expires soon. If you did not ask for this, ignore this email: your password stays the same.",
+          ],
+          button: { label: "Set a new password", url: input.link },
+        };
+  await deliver(email, `${input.kind}:${input.to}:${Date.now()}`);
+}

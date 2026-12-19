@@ -59,6 +59,17 @@ export async function supabaseAuthRequest(
   });
 }
 
+/** Supabase Auth admin endpoints (service role), e.g. admin/generate_link. Server only. */
+export async function supabaseAuthAdminRequest(path: string, init: RequestInit = {}): Promise<Response> {
+  const url = supabaseUrl();
+  const serviceRoleKey = getServiceRoleKey();
+  const headers = new Headers(init.headers);
+  headers.set("apikey", serviceRoleKey);
+  if (serviceRoleKey.startsWith("eyJ")) headers.set("Authorization", `Bearer ${serviceRoleKey}`);
+  headers.set("Content-Type", "application/json");
+  return fetch(`${url}/auth/v1/${path}`, { ...init, headers, cache: "no-store" });
+}
+
 export async function supabaseAdminRequest<T>(
   path: string,
   init: RequestInit = {}
