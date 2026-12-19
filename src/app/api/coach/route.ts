@@ -57,11 +57,11 @@ export async function POST(request: Request) {
   const contextText = JSON.stringify(context);
   if (contextText.length > MAX_CONTEXT) return Response.json({ error: "Too much data to send. Try again." }, { status: 413 });
   const plan = (context as { plan?: { events?: unknown } }).plan;
-  const eventIds = new Set(
-    (Array.isArray(plan?.events) ? plan.events : [])
-      .map((e: unknown) => (e && typeof e === "object" ? (e as { id?: unknown }).id : null))
-      .filter((id: unknown): id is string => typeof id === "string")
-  );
+  const events = new Map<string, string>();
+  for (const e of Array.isArray(plan?.events) ? plan.events : []) {
+    const item = (e ?? {}) as { id?: unknown; time?: unknown };
+    if (typeof item.id === "string") events.set(item.id, typeof item.time === "string" ? item.time : "");
+  }
 
   let left = COACH_DAILY_LIMIT;
   if (!operator) {
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { raw, ...answer } = await askCoach({ messages, context: contextText, today, eventIds, sports: new Set([...FREE_SPORTS, ...owned]) });
+    const { raw, ...answer } = await askCoach({ messages, context: contextText, today, events, sports: new Set([...FREE_SPORTS, ...owned]) });
     return Response.json({ ...answer, left, ...(operator ? { raw } : {}) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Coach failed.", error);

@@ -67,7 +67,7 @@ const SCHEMA = {
           eventId: { type: "STRING" },
           type: { type: "STRING", enum: EVENT_TYPES },
           title: { type: "STRING" },
-          time: { type: "STRING" },
+          time: { type: "STRING", description: "New time HH:MM 24-hour. Required for add_event and move_event" },
           minutes: { type: "NUMBER" },
           remind: { type: "NUMBER" },
           date: { type: "STRING", description: "YYYY-MM-DD from DATES: the day for add_event (one-time) or skip_event" },
@@ -102,6 +102,20 @@ const num = (value: unknown, min: number, max: number, fallback = 0) => {
 };
 const isTime = (value: unknown): value is string => typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
+/** "8:00 AM", "8 pm" or "18:30" inside a label, as HH:MM. */
+function timeInLabel(label: string): string | null {
+  const m = label.match(/\b(\d{1,2})(?::([0-5]\d))?\s*(am|pm)\b/i) ?? label.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+  if (!m) return null;
+  let h = Number(m[1]);
+  const min = Number(m[2] ?? 0);
+  const ampm = m[3]?.toLowerCase();
+  if (ampm) {
+    if (h < 1 || h > 12) return null;
+    h = (h % 12) + (ampm === "pm" ? 12 : 0);
+  }
+  return h <= 23 ? `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}` : null;
+}
+
 function addDays(iso: string, days: number) {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -109,7 +123,8 @@ function addDays(iso: string, days: number) {
 }
 
 /** Keeps only well-formed actions that point at real plan items and dates in range. */
-export function cleanActions(raw: unknown, today: string, eventIds: Set<string>, sports: Set<string>): CoachAction[] {
+export function cleanActions(raw: unknown, today: string, events: Map<string, string>, sports: Set<string>): CoachAction[] {
+  const eventIds = new Set(events.keys());
   if (!Array.isArray(raw)) return [];
   const lastDay = addDays(today, 14);
   const okDate = (value: unknown) => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= today && value <= lastDay ? value : undefined);
@@ -120,6 +135,7 @@ export function cleanActions(raw: unknown, today: string, eventIds: Set<string>,
     if (!label) continue;
     if (a.kind === "add_event") {
       const type = EVENT_TYPES.includes(a.type as string) ? (a.type as string) : "custom";
+      if (!isTime(a.time)) a.time = timeInLabel(label);
       if (!isTime(a.time)) continue;
       const date = okDate(a.date);
       const days = Array.isArray(a.days) ? [...new Set(a.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))] : [];
@@ -131,7 +147,9 @@ export function cleanActions(raw: unknown, today: string, eventIds: Set<string>,
         ...(date ? { date } : { days }),
       });
     } else if (a.kind === "move_event") {
-      if (typeof a.eventId !== "string" || !eventIds.has(a.eventId) || !isTime(a.time)) continue;
+      if (typeof a.eventId !== "string" || !eventIds.has(a.eventId)) continue;
+      if (!isTime(a.time)) a.time = timeInLabel(label) ?? (a.permanent === true ? null : events.get(a.eventId));
+      if (!isTime(a.time)) continue;
       if (a.permanent === true && !a.fromDate && !a.toDate) {
         out.push({ kind: "move_event", label, eventId: a.eventId, time: a.time, permanent: true });
         continue;
@@ -194,7 +212,7 @@ export async function askCoach(input: {
   messages: ChatMessage[];
   context: string;
   today: string;
-  eventIds: Set<string>;
+  events: Map<string, string>; // plan item id -> its current time
   sports: Set<string>;
 }): Promise<CoachReply> {
   const key = process.env.GEMINI_API_KEY;
@@ -223,7 +241,7 @@ export async function askCoach(input: {
       if (!reply) throw new Error("Coach answer had no reply.");
       return {
         reply,
-        actions: cleanActions(data.actions, input.today, input.eventIds, input.sports),
+        actions: cleanActions(data.actions, input.today, input.events, input.sports),
         suggestions: Array.isArray(data.suggestions) ? data.suggestions.map((s) => text(s, 48)).filter(Boolean).slice(0, 3) : [],
         raw: data.actions,
       };
