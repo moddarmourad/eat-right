@@ -5,6 +5,8 @@ import {
   type SupabaseSession,
 } from "@/lib/server/supabase";
 import { recordAccount } from "@/lib/server/tracking";
+import { sendWelcomeEmail } from "@/lib/server/email";
+import { after } from "next/server";
 import { AUTH_RELAY_HOSTS, PKCE_COOKIE } from "@/lib/server/pkce";
 
 function readCookie(request: Request, name: string): string | null {
@@ -55,7 +57,12 @@ export async function GET(request: Request) {
     if (!response.ok || !session.access_token || !session.refresh_token) {
       return back(`auth_error=${encodeURIComponent("Sign-in failed. The link may have expired; please try again.")}`);
     }
-    if (session.user) await recordAccount(session.user);
+    if (session.user) {
+      const user = session.user as { id?: string; email?: string; user_metadata?: Record<string, unknown> };
+      await recordAccount(user);
+      const name = user.user_metadata?.full_name ?? user.user_metadata?.name;
+      after(() => sendWelcomeEmail({ id: user.id, email: user.email, name: typeof name === "string" ? name : "" }));
+    }
     const next = url.searchParams.get("next");
     const done = back(next === "reset" ? "auth=reset" : next === "confirm" ? "auth=confirmed" : "auth=google");
     return setSessionCookies(done, session, request);

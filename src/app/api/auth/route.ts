@@ -11,6 +11,8 @@ import {
   type SupabaseUser,
 } from "@/lib/server/supabase";
 import { recordAccount } from "@/lib/server/tracking";
+import { sendWelcomeEmail } from "@/lib/server/email";
+import { after } from "next/server";
 import { getUserMemberships } from "@/lib/server/purchases";
 import { supabaseAdminRequest } from "@/lib/server/supabase";
 import { authCallbackUrl, newPkce } from "@/lib/server/pkce";
@@ -241,8 +243,11 @@ export async function POST(request: Request) {
       return pending;
     }
 
+    const payload = await accountPayload(result.user);
+    // Sent once per account, after the response, so signing in never waits for email.
+    after(() => sendWelcomeEmail({ id: payload.user.id, email: payload.user.email, name: payload.user.name }));
     return setSessionCookies(
-      Response.json(await accountPayload(result.user), { headers: noStoreHeaders() }),
+      Response.json(payload, { headers: noStoreHeaders() }),
       result,
       request
     );

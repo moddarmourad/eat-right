@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { sendMembershipConfirmedEmail } from "@/lib/server/email";
 import { supabaseAdminRequest } from "@/lib/server/supabase";
 
 export const paidDisciplines = [
@@ -126,8 +128,32 @@ export async function setPurchaseStatus(
  * purchase: the Ziina webhook and the in-app check can both arrive without doubling the time.
  */
 export async function grantEntitlement(purchase: Purchase): Promise<void> {
-  await supabaseAdminRequest<unknown>("rpc/sportlab_grant_month", {
+  const expiresAt = await supabaseAdminRequest<string | null>("rpc/sportlab_grant_month", {
     method: "POST",
     body: JSON.stringify({ p_purchase: purchase.id }),
   });
+  // The database returns the new expiry only the first time, so the email goes out once.
+  if (typeof expiresAt === "string") {
+    after(() => sendPaymentEmail(purchase, expiresAt));
+  }
+}
+
+async function sendPaymentEmail(purchase: Purchase, expiresAt: string): Promise<void> {
+  try {
+    const rows = await supabaseAdminRequest<{ email: string; full_name: string | null }[]>(
+      `sportlab_accounts?select=email,full_name&user_id=eq.${encodeURIComponent(purchase.user_id)}&limit=1`
+    );
+    const account = rows[0];
+    if (!account?.email) return;
+    await sendMembershipConfirmedEmail({
+      purchaseId: purchase.id,
+      userId: purchase.user_id,
+      email: account.email,
+      name: account.full_name,
+      discipline: purchase.discipline,
+      expiresAt,
+    });
+  } catch (error) {
+    console.error("Could not send the membership email.", error);
+  }
 }
