@@ -347,6 +347,7 @@
       .sl-time { color-scheme: dark; min-width: 0; }
       .sl-time::-webkit-calendar-picker-indicator { display: none; }
       .sl-time::-webkit-datetime-edit { padding: 0; }
+      @media (max-width: 359px) { .sl-time { font-size: 12px; letter-spacing: -0.02em; padding-left: 2px; padding-right: 2px; } }
       .sl-pushcta { border: 1px solid rgb(var(--ac-400) / .35); background: linear-gradient(120deg, rgb(var(--ac-400) / .14), rgb(var(--ac-alt) / .06)); }
       .sl-pushcta:active { transform: scale(.98); }
       .sl-wday { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 10px; border-radius: 16px; border: 1px solid rgba(148,163,184,.14); background: rgb(2 6 23); color: #cbd5e1; transition: transform .15s, background .2s; }
@@ -622,6 +623,44 @@
       // Sign in with Apple shows once it is switched on on the server (it needs an Apple Developer account).
       let appleSignIn = false;
       fetch('/api/auth/apple?check=1').then(r => r.json()).then(d => { if (d && d.enabled) { appleSignIn = true; render(); } }).catch(() => {});
+      // Google's own button shows "getsportlab.com" instead of the database address. Falls back to the redirect flow.
+      let googleGis = null;
+      fetch('/api/auth/google?check=1').then(r => r.json()).then(d => {
+        if (!d || !d.gis || !d.clientId) return;
+        const script = document.createElement('script');
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        script.onload = () => { if (window.google && google.accounts && google.accounts.id) { googleGis = { clientId: d.clientId }; render(); } };
+        document.head.appendChild(script);
+      }).catch(() => {});
+      async function mountGoogleButton() {
+        const box = document.getElementById('gis-button');
+        if (!box || !googleGis || box.dataset.ready) return;
+        box.dataset.ready = '1';
+        const raw = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+        const hashed = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+        google.accounts.id.initialize({
+          client_id: googleGis.clientId,
+          nonce: hashed,
+          ux_mode: 'popup',
+          use_fedcm_for_button: true,
+          callback: async (result) => {
+            try {
+              const res = await fetch('/api/auth/google/idtoken', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: result.credential, nonce: raw }) });
+              const data = await res.json().catch(() => ({}));
+              if (res.ok) { window.location.replace('/?auth=google'); return; }
+              accountMessage = data.error || 'Google sign-in failed. Try again.';
+            } catch (error) {
+              accountMessage = 'No connection. Try again when you are online.';
+            }
+            render();
+          }
+        });
+        google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', logo_alignment: 'center', width: Math.min(400, Math.max(200, box.offsetWidth)) });
+        const fallback = document.getElementById('google-redirect');
+        if (fallback) fallback.style.display = 'none';
+      }
       let ownedDisciplines = new Set();
       // Monthly access: discipline -> { expiresAt, active }. AED 50 buys 30 days; members renew by paying again.
       let memberships = new Map();
@@ -1497,7 +1536,8 @@
               <button type="button" id="btn-account-delete" class="block text-xs font-semibold text-slate-500 underline-offset-2 hover:text-rose-300 hover:underline">Delete my account</button>
             ` : `
               ${accountMessage ? `<p role="status" class="rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-amber-200">${esc(accountMessage)}</p>` : ''}
-              <a href="/api/auth/google" class="sl-google flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50">
+              ${googleGis ? '<div id="gis-button" class="flex min-h-[44px] w-full justify-center"></div>' : ''}
+              <a href="/api/auth/google" id="google-redirect" class="sl-google flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50">
                 <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
                 Continue with Google
               </a>
@@ -1774,6 +1814,7 @@
         if (logoutButton) logoutButton.onclick = () => { void signOut(); };
         const deleteButton = document.getElementById('btn-account-delete');
         if (deleteButton) deleteButton.onclick = () => openDeleteAccount();
+        void mountGoogleButton();
         document.querySelectorAll('[data-gear]').forEach(button => {
           button.onclick = () => {
             const item = button.getAttribute('data-gear');

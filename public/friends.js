@@ -140,6 +140,7 @@
   }
 
   function weekLabel(board) {
+    if (!board || !board.start || !board.end) return 'This week';
     const fmt = d => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     return `${fmt(board.start)} – ${fmt(board.end)}`;
   }
