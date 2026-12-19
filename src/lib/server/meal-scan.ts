@@ -91,14 +91,39 @@ export function parseSeen(raw: string): { items: SeenItem[]; notes: string } {
   return { items, notes: cleanText(data.notes, 200) };
 }
 
-const GEMINI_MODELS = [process.env.GEMINI_MODEL, "gemini-3-flash", "gemini-2.5-flash"].filter(Boolean) as string[];
+const GEMINI_MODELS = [process.env.GEMINI_MODEL, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash"].filter(Boolean) as string[];
+let geminiModel: string | null = null; // the model that answered last, tried first next time
+
+/** Newest Flash models this key may use, from Google's own list. */
+async function listGeminiFlash(key: string): Promise<string[]> {
+  try {
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
+      headers: { "x-goog-api-key": key },
+      cache: "no-store",
+    });
+    if (!response.ok) return [];
+    const data = (await response.json()) as { models?: { name?: string; supportedGenerationMethods?: string[] }[] };
+    return (data.models ?? [])
+      .filter((m) => m.name && /flash/.test(m.name) && !/image|tts|audio|live|embedding/.test(m.name) && (m.supportedGenerationMethods ?? []).includes("generateContent"))
+      .map((m) => m.name!.replace(/^models\//, ""))
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+  } catch {
+    return [];
+  }
+}
 
 /** Google Gemini (free key from Google AI Studio, no card needed). Tries newer models first. */
 async function lookWithGemini(imageDataUrl: string, key: string): Promise<{ items: SeenItem[]; notes: string }> {
   const [, mime, data] = imageDataUrl.match(/^data:(image\/[a-z]+);base64,(.+)$/) ?? [];
   if (!mime || !data) throw new Error("Unsupported image.");
   let lastError: unknown = null;
-  for (const model of [...new Set(GEMINI_MODELS)]) {
+  const tried = new Set<string>();
+  let queue = [...new Set([geminiModel, ...GEMINI_MODELS].filter(Boolean) as string[])];
+  let listed = false;
+  while (queue.length) {
+    const model = queue.shift()!;
+    if (tried.has(model)) continue;
+    tried.add(model);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 45000);
     try {
@@ -115,6 +140,10 @@ async function lookWithGemini(imageDataUrl: string, key: string): Promise<{ item
       if (response.status === 404 || response.status === 400) {
         const detail = await response.text().catch(() => "");
         lastError = new Error(`Gemini model ${model} answered ${response.status}: ${detail.slice(0, 300)}`);
+        if (!queue.length && !listed) {
+          listed = true;
+          queue = (await listGeminiFlash(key)).filter((m) => !tried.has(m)).slice(0, 4);
+        }
         continue; // model not available on this key: try the next one
       }
       if (!response.ok) {
@@ -123,6 +152,7 @@ async function lookWithGemini(imageDataUrl: string, key: string): Promise<{ item
       }
       const json = (await response.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
       const text = (json.candidates?.[0]?.content?.parts ?? []).map((part) => part.text ?? "").join("");
+      geminiModel = model;
       return parseSeen(text);
     } finally {
       clearTimeout(timer);
