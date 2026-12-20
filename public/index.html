@@ -279,6 +279,15 @@
     /* ---------- Quick start, bottom tab bar and motion ---------- */
     .sl-rail { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
     .sl-rail::-webkit-scrollbar { display: none; }
+    .sl-pcard{position:relative;overflow:hidden;width:128px;height:168px;border-radius:20px;border:1px solid rgb(30 41 59);background:radial-gradient(120% 80% at 50% 0%,rgb(var(--ac-400) / .22),transparent 60%),#020617;padding:0;isolation:isolate}
+    .sl-pcard-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+    .sl-pcard:hover .sl-pcard-img{transform:scale(1.06)}
+    .sl-pcard-emoji{position:absolute;top:22px;left:0;right:0;text-align:center;font-size:44px;line-height:1;z-index:-1}
+    .sl-pcard-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 40%,rgba(2,6,23,.92) 100%)}
+    .sl-pcard-txt{position:absolute;left:12px;right:10px;bottom:11px;display:flex;flex-direction:column;gap:2px}
+    .sl-pcard-txt b{color:#fff;font-size:15px;line-height:1.15;font-weight:800;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+    .sl-pcard-badge{font-size:11px;font-weight:700}
+    @media (min-width:640px){.sl-pcard{width:150px;height:196px}}
     .sl-sport { transition: transform .2s cubic-bezier(.2, .8, .2, 1), border-color .2s, background .25s, box-shadow .25s; }
     .sl-sport:active { transform: scale(.95); }
     .sl-sport[aria-checked="true"] {
@@ -1267,6 +1276,8 @@
             </section>`;
       }
 
+      // Sports whose card photo is in /media/sports/<slug>.webp; the rest show their emoji.
+      const SPORT_PHOTOS = new Set(['boxing', 'muay-thai', 'hyrox', 'crossfit', 'weightlifting']);
       const SPORT_META = {
         'Weightlifting': { icon: '🏋️', tag: 'Strength' },
         'HIIT': { icon: '⚡', tag: 'Burn' },
@@ -1378,15 +1389,18 @@
             </div>
 
             <div class="sl-rail -mx-5 flex snap-x gap-2.5 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6" role="radiogroup" aria-label="Discipline">
-              ${orderedDisciplines().map(sport => {
+              ${orderedDisciplines().map((sport, index) => {
                 const meta = SPORT_META[sport] || { icon: '🏅', tag: '' };
                 const paid = paidDisciplines.has(sport);
                 const owned = ownedDisciplines.has(sport);
                 const badge = !paid ? '<span class="text-emerald-300">Free</span>' : owned ? '<span class="text-cyan-300">Active</span>' : inPlayApp ? '<span class="text-slate-500">🔒 Locked</span>' : '<span class="text-slate-400">🔒 AED 50</span>';
-                return `<button type="button" role="radio" aria-checked="${selectedSport === sport}" data-pick-sport="${esc(sport)}" class="sl-sport snap-start shrink-0 w-[112px] rounded-2xl border border-slate-800 bg-slate-950 p-3 text-left">
-                  <span class="sl-sport-icon block text-[26px] leading-none" aria-hidden="true">${meta.icon}</span>
-                  <span class="mt-2 block text-sm font-bold text-white">${esc(sport)}</span>
-                  <span class="mt-0.5 block text-[11px] font-semibold">${badge}</span>
+                const slug = sport.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                const art = SPORT_PHOTOS.has(slug)
+                  ? `<img class="sl-pcard-img" src="/media/sports/${slug}.webp" alt="" width="264" height="352" decoding="async" ${index < 3 ? 'fetchpriority="low"' : 'loading="lazy"'}>`
+                  : `<span class="sl-pcard-emoji sl-sport-icon" aria-hidden="true">${meta.icon}</span>`;
+                return `<button type="button" role="radio" aria-checked="${selectedSport === sport}" data-pick-sport="${esc(sport)}" class="sl-sport sl-pcard snap-start shrink-0 text-left">
+                  ${art}<span class="sl-pcard-shade" aria-hidden="true"></span>
+                  <span class="sl-pcard-txt"><b>${esc(sport)}</b><span class="sl-pcard-badge">${badge}</span></span>
                 </button>`;
               }).join('')}
             </div>
