@@ -199,12 +199,47 @@
       font-size:clamp(58px,15vw,168px);color:#fff;text-shadow:0 8px 40px rgba(2,6,23,.35)}
     .sl-h2-title span{display:block}
     .sl-h2-title span+span{background:linear-gradient(180deg,#fff 30%,#a5f3fc);-webkit-background-clip:text;background-clip:text;color:transparent}
-    .sl-h2-athlete{position:absolute;z-index:2;left:50%;bottom:150px;height:min(66%,470px);width:auto;transform:translateX(-46%);
-      filter:drop-shadow(0 0 1px rgba(165,243,252,.9)) drop-shadow(0 0 22px rgba(34,211,238,.55)) drop-shadow(0 30px 30px rgba(2,6,23,.6));pointer-events:none}
     .sl-h2-side{position:absolute;z-index:3;right:22px;top:46%;max-width:200px;display:none}
     .sl-h2-side p{color:#e0f2fe;font-size:14px;line-height:1.45;margin:0 0 14px}
     .sl-h2-cta{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:11px 20px;font-weight:700;font-size:14px;color:#0f172a;background:#fff;box-shadow:0 10px 30px rgba(2,6,23,.35)}
     .sl-h2-cta:hover{background:#cffafe}
+    .sl-h2.sl-h2-split{background:#020617;border-color:rgba(103,232,249,.18)}
+    .sl-h2-strips{position:absolute;inset:0;z-index:0;display:flex;gap:2px;background:#020617}
+    .sl-h2-strip{position:relative;flex:1 1 0;min-width:0;overflow:hidden;padding:0;border:0;background:#0b1220;cursor:pointer;transition:flex-grow .55s cubic-bezier(.2,.8,.2,1)}
+    .sl-h2-strip img,.sl-h2-strip video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 28%;display:block}
+    .sl-h2-strip img{filter:grayscale(1) contrast(1.15) brightness(.55);transition:filter .3s}
+    .sl-h2-strip:hover img{filter:grayscale(1) contrast(1.15) brightness(.8)}
+    .sl-h2-strip[aria-checked="true"]{flex-grow:5;cursor:default;box-shadow:inset 0 0 0 1px rgba(103,232,249,.35)}
+    .sl-h2-strip[aria-checked="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#0ea5e9,#22d3ee);z-index:2}
+    .sl-h2-strip[aria-checked="true"] img{filter:none}
+    .sl-h2-strip-name{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%) rotate(180deg);writing-mode:vertical-rl;white-space:nowrap;font-family:'Afacad Flux',sans-serif;font-weight:800;font-size:13px;letter-spacing:.32em;text-transform:uppercase;color:rgba(255,255,255,.82);text-shadow:0 2px 10px rgba(0,0,0,.8)}
+    .sl-h2-strip[aria-checked="true"] .sl-h2-strip-name{display:none}
+    .sl-h2-strip:focus-visible{outline:2px solid #22d3ee;outline-offset:-2px}
+    .sl-h2-shade{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(2,6,23,.78) 0%,rgba(2,6,23,.15) 30%,rgba(2,6,23,0) 50%,rgba(2,6,23,.9) 100%)}
+    .sl-h2 .sl-h2-title{z-index:2;top:34px;pointer-events:none;text-shadow:0 6px 30px rgba(2,6,23,.6)}
+    @media (min-width:768px){
+      .sl-h2-strips{gap:3px}
+      .sl-h2-strip[aria-checked="true"]{flex-grow:3.2}
+      .sl-h2-strip-name{top:16px;left:6px;right:6px;transform:none;writing-mode:horizontal-tb;text-align:center;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:.08em}
+      .sl-h2.sl-h2-split .sl-h2-title{top:64px}
+      .sl-h2-shade{background:linear-gradient(180deg,rgba(2,6,23,.6) 0%,rgba(2,6,23,0) 34%,rgba(2,6,23,0) 55%,rgba(2,6,23,.85) 100%)}
+    }
+    @media (prefers-reduced-motion:reduce){ .sl-h2-strip{transition:none} }
+    .sl-h2-split .sl-h2-title.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+    .sl-h2-split .sl-h2-side{display:block;left:50%;right:auto;top:40%;bottom:auto;transform:translate(-50%,-50%);width:min(300px,78%);max-width:none;text-align:center;pointer-events:none}
+    .sl-h2-split .sl-h2-side .sl-h2-cta{pointer-events:auto}
+    .sl-h2-split .sl-h2-side p{font-size:15px;font-weight:600;color:#fff;text-shadow:0 2px 14px rgba(2,6,23,.95)}
+    .sl-h2-split .sl-h2-strip-name{top:18px;transform:translateX(-50%) rotate(180deg)}
+    .sl-h2-split .sl-h2-cards{display:flex;justify-content:center;left:14px;right:14px;bottom:18px;pointer-events:none}
+    .sl-h2-split .sl-h2-sports{pointer-events:auto;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 18px;border-radius:999px}
+    .sl-h2-split .sl-h2-sports .sl-h2-avatars{margin-top:0}
+    .sl-h2-split .sl-h2-sports b,.sl-h2-split .sl-h2-sports>span{white-space:nowrap}
+    @media (min-width:768px){
+      .sl-h2-split .sl-h2-side{top:44%;width:340px}
+      .sl-h2-split .sl-h2-side p{font-size:17px}
+      .sl-h2-split .sl-h2-strip-name{transform:none}
+      .sl-h2-split .sl-h2-cards{bottom:28px}
+    }
     .sl-h2-cta-m{position:absolute;z-index:3;right:18px;bottom:288px}
     @media (min-width:768px){ .sl-h2-cta-m{display:none} }
     .sl-h2-cards{position:absolute;z-index:3;left:14px;right:14px;bottom:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -233,7 +268,6 @@
     @media (min-width:768px){
       .sl-h2{min-height:620px;padding:40px}
       .sl-h2-title{top:40px;font-size:clamp(100px,12vw,160px)}
-      .sl-h2-athlete{height:86%;bottom:30px;transform:translateX(-50%)}
       .sl-h2-side{display:block;top:auto;bottom:186px;right:36px}
       .sl-h2-cards{left:28px;right:28px;bottom:26px;grid-template-columns:1fr 1.35fr 1fr;align-items:end}
       .sl-h2-week{order:0;grid-column:auto}
@@ -1313,59 +1347,55 @@
           </div>`;
       }
 
-      function heroWeek() {
-        const today = todayISO();
-        const dow = (new Date(`${today}T00:00:00`).getDay() + 6) % 7;
-        const monday = isoOffset(today, -dow);
-        const days = Array.from({ length: dow + 1 }, (_, i) => isoOffset(monday, i));
-        const trained = new Set(state.workouts.map(w => w.date));
-        const workouts = days.filter(d => trained.has(d)).length;
-        const target = Math.max(1, (state.plan && Array.isArray(state.plan.days) && state.plan.days.length) || 3);
-        const active = days.filter(d => trained.has(d) || (Array.isArray(state.diary && state.diary[d]) && state.diary[d].length) || Number(state.water && state.water[d]) > 0).length;
-        const kcal = Math.round((Array.isArray(state.diary && state.diary[today]) ? state.diary[today] : [])
-          .reduce((t, e) => t + (Number(e && e.per100g && e.per100g.kcal) || 0) * (Number(e && e.grams) || 0) / 100, 0));
-        const water = (Number(state.water && state.water[today]) || 0) / 1000;
-        return { workouts, target, active, kcal, water, pct: Math.min(100, Math.round(workouts / target * 100)) };
-      }
-
       let memberCount = null;
       fetch('/api/members').then(r => r.ok ? r.json() : null).then(d => {
         const n = d && Number(d.members);
         if (n > 0) { memberCount = n; if (state.activeTab === 'workouts') render(); }
       }).catch(() => {});
-      function renderHero() {
-        const wk = heroWeek();
-        const member = ownedDisciplines.size > 0;
+      // One looping clip per sport in /media/hero/<slug>.mp4 (+ .webp poster); others fall back to the card photo.
+      const HERO_VIDEOS = new Set(['boxing', 'hyrox', 'muay-thai', 'mma', 'bjj', 'wrestling', 'weightlifting', 'hiit', 'crossfit']);
+      const SPORT_HERO = {
+        'Boxing': ['Box like', 'a pro'], 'Muay Thai': ['Strike with', '8 limbs'], 'MMA': ['Fight like', 'a pro'],
+        'BJJ': ['Roll with', 'control'], 'Wrestling': ['Take them', 'down'], 'Weightlifting': ['Lift', 'heavier'],
+        'HIIT': ['Burn it', 'all'], 'CrossFit': ['Build your', 'engine'], 'Hyrox': ['Get race', 'ready']
+      };
+      const sportSlug = sport => String(sport).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      function renderHeroStage() {
+        const sport = workoutDisciplines.includes(state.workoutForm.sport) ? state.workoutForm.sport : workoutDisciplines[0];
+        const slug = sportSlug(sport);
+        const [l1, l2] = SPORT_HERO[sport] || ['Train like', 'a fighter'];
+        const hasVideo = HERO_VIDEOS.has(slug);
+        const poster = hasVideo ? `/media/hero/${slug}.webp` : SPORT_PHOTOS.has(slug) ? `/media/sports/${slug}.webp` : '';
+        const still = s => { const k = sportSlug(s); return HERO_VIDEOS.has(k) ? `/media/hero/${k}.webp` : SPORT_PHOTOS.has(k) ? `/media/sports/${k}.webp` : ''; };
+        // Split-poster strips: every sport is a black-and-white still; only the picked one is in colour and plays its clip.
         return `
-          <section class="sl-h2" aria-labelledby="hero-title">
+            <div class="sl-h2-strips" role="radiogroup" aria-label="Sport">
+              ${orderedDisciplines().map(s => {
+                const on = s === sport, img = still(s);
+                const media = on && poster
+                  ? `<video id="hero-video" data-sport="${slug}" ${hasVideo ? `data-src="/media/hero/${slug}.mp4"` : ''} poster="${poster}" muted playsinline loop preload="none" aria-hidden="true"></video>`
+                  : img ? `<img src="${img}" alt="" decoding="async" fetchpriority="low" width="264" height="352">` : '';
+                return `<button type="button" role="radio" aria-checked="${on}" aria-label="${esc(s)}" data-pick-sport="${esc(s)}" class="sl-h2-strip">${media}<span class="sl-h2-strip-name" aria-hidden="true">${esc(s)}</span></button>`;
+              }).join('')}
+            </div>
+            <div class="sl-h2-shade" aria-hidden="true"></div>
+            <h1 id="hero-title" class="sl-h2-title sr-only"><span>${esc(l1)}</span><span>${esc(l2)}</span></h1>`;
+      }
+
+      function renderHero() {
+        return `
+          <section class="sl-h2 sl-h2-split" aria-labelledby="hero-title">
             <div class="sl-h2-glow" aria-hidden="true"></div>
-            <h1 id="hero-title" class="sl-h2-title"><span>Train like</span><span>a fighter</span></h1>
-            <img class="sl-h2-athlete" src="/media/hero-athlete.webp" alt="" width="768" height="1272" fetchpriority="high" decoding="async">
+            ${renderHeroStage()}
             <div class="sl-h2-side">
               <p>Fight-ready workouts, guided rounds with a real bell, and a food diary. Built for your level.</p>
               <button type="button" data-hero-start class="sl-h2-cta">Start training <span aria-hidden="true">↗</span></button>
             </div>
-            <button type="button" data-hero-start class="sl-h2-cta sl-h2-cta-m">Start training <span aria-hidden="true">↗</span></button>
             <div class="sl-h2-cards">
               <div class="sl-h2-card sl-h2-sports">
                 ${memberCount ? `<b>${memberCount >= 1000 ? (memberCount / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : memberCount}+</b><span>People training with us</span>` : `<b>9 sports</b><span>Free to start</span>`}
                 <div class="sl-h2-avatars" aria-hidden="true"><i>🥊</i><i>🦵</i><i>🥋</i><i>🏃</i><i class="plus">+</i></div>
               </div>
-              <div class="sl-h2-card sl-h2-week">
-                <div class="sl-h2-row"><span>This week</span><b>${wk.pct}%</b></div>
-                <div class="sl-h2-bar"><i style="width:${wk.pct}%"></i></div>
-                <div class="sl-h2-stats">
-                  <div><span>Workouts</span><b>${wk.workouts}/${wk.target}</b></div>
-                  <div><span>Kcal today</span><b>${wk.kcal.toLocaleString('en')}</b></div>
-                  <div><span>Active days</span><b>${wk.active}</b></div>
-                  <div><span>Water</span><b>${wk.water.toFixed(1)} L</b></div>
-                </div>
-              </div>
-              <button type="button" data-main-tab="plan" class="sl-h2-card sl-h2-coach">
-                <span class="sl-h2-coach-av" aria-hidden="true">🥊</span>
-                <span class="sl-h2-coach-txt"><span>Your coach</span><b>Sportlab AI</b><span>${member ? 'Ask anything, 24/7' : 'With any membership'}</span></span>
-                <span class="sl-h2-chat" aria-hidden="true">💬</span>
-              </button>
             </div>
           </section>`;
       }
@@ -1762,9 +1792,10 @@
       function startHeroVideo() {
         const video = document.getElementById('hero-video');
         if (!video || !heroVideoAllowed || !heroVideoWanted()) return;
-        if (!video.getAttribute('src')) {
-          const pixels = (video.clientWidth || window.innerWidth) * Math.min(window.devicePixelRatio || 1, 2);
-          video.src = pixels > 1000 ? '/media/train-1080.mp4' : '/media/train-720.mp4';
+        const wanted = video.getAttribute('data-src');
+        if (!wanted) return;
+        if (video.getAttribute('src') !== wanted) {
+          video.src = wanted;
           video.preload = 'auto';
         }
         if (!heroObserver && 'IntersectionObserver' in window) {
@@ -1827,7 +1858,7 @@
           const playing = main.querySelector('#hero-video');
           main.innerHTML = renderWorkoutsTab();
           const slot = main.querySelector('#hero-video');
-          if (playing && slot) slot.replaceWith(playing);
+          if (playing && slot && playing.getAttribute('data-sport') === slot.getAttribute('data-sport')) slot.replaceWith(playing);
           startHeroVideo();
           const rail = main.querySelector('.sl-rail');
           if (rail && railScroll !== null) rail.scrollLeft = railScroll;
