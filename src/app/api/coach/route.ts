@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { askCoach, COACH_DAILY_LIMIT, type ChatMessage } from "@/lib/server/coach";
+import { isOwner } from "@/lib/server/owner";
 import { getUserEntitlements } from "@/lib/server/purchases";
 import { getAuthenticatedUser, isSameOriginRequest, supabaseAdminRequest } from "@/lib/server/supabase";
 
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
   }
 
   let left = COACH_DAILY_LIMIT;
-  if (!operator) {
+  if (!operator && !isOwner(user as { email?: string })) {
     const used = await supabaseAdminRequest<number>("rpc/sportlab_coach_hit", {
       method: "POST",
       body: JSON.stringify({ p_user: user.id, p_limit: COACH_DAILY_LIMIT }),

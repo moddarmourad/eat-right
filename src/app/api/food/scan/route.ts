@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { scanMeal } from "@/lib/server/meal-scan";
 import { getUserEntitlements } from "@/lib/server/purchases";
 import { getAuthenticatedUser, isSameOriginRequest } from "@/lib/server/supabase";
+import { isOwner } from "@/lib/server/owner";
 
 const MAX_IMAGE_CHARS = 2_500_000; // about 1.8 MB of JPEG; the app sends about 200 KB
 const DAILY_LIMIT = 30;
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
   if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > MAX_IMAGE_CHARS) {
     return Response.json({ error: "That photo could not be read. Try another one." }, { status: 400 });
   }
-  if (overLimit(user.id)) {
+  if (!isOwner(user as { email?: string }) && overLimit(user.id)) {
     return Response.json({ error: `You have used today's ${DAILY_LIMIT} meal scans. Search or Quick add still work.` }, { status: 429 });
   }
 
