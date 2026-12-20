@@ -1375,7 +1375,6 @@
             ${newcomer ? renderHero() : ''}
             ${renderQuickStart({ selectedSport, isPaid, isOwned, needsCheckout, wasMember, canRenew, paidNote })}
             ${newcomer && !inPlayApp ? renderMembershipCard() : ''}
-            ${window.SportlabPlan.render(diaryCtx)}
             <section class="space-y-3">
               <div class="flex items-center justify-between gap-3">
                 <h2 class="text-lg font-bold text-white">Saved workouts</h2>
@@ -1702,7 +1701,7 @@
             if (picked && picked.offsetLeft > rail.clientWidth - 40) rail.scrollLeft = picked.offsetLeft - 20;
           }
         }
-        else if (state.activeTab === 'plan') main.innerHTML = window.SportlabPlanner.render(diaryCtx);
+        else if (state.activeTab === 'plan') main.innerHTML = `${window.SportlabPlanner.render(diaryCtx)}<div class="mt-5">${window.SportlabPlan.render(diaryCtx)}</div>`;
         else if (state.activeTab === 'progress') main.innerHTML = renderProgressTab();
         else if (state.activeTab === 'profile') main.innerHTML = renderProfileTab();
         else if (state.activeTab === 'admin') main.innerHTML = renderAdminTab();

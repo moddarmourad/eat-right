@@ -25,7 +25,7 @@
   let pushTimer = null;
   let setupDays = null;
   let editing = false;
-  let expanded = false; // the setup form stays folded until asked for, so the Train tab is just pick → Start
+  let expanded = true; // lives on the Plan tab, where people come to see their calendar
 
   function pad(n) { return String(n).padStart(2, '0'); }
   function monthKey(iso) { return iso.slice(0, 7); }
@@ -150,22 +150,22 @@
     return `
       <p class="text-sm text-slate-400">Pick the days you train. Sportlab schedules a full month of sessions, getting harder through the month, and makes a fresh plan for you on the 1st of every month.</p>
       <div class="rounded-xl border border-slate-800 bg-slate-950 px-4 py-3 text-sm">
-        <span class="text-xs text-slate-500 block">Uses your builder settings above</span>
+        <span class="text-xs text-slate-500 block">Uses your Train tab settings</span>
         <span class="text-white font-semibold">${esc(f.sport)} · ${esc(f.level)} · ${esc(f.duration)} · ${esc(f.location === 'Gym' ? 'Gym' : 'Home')}</span>
       </div>
       <div>
         <span class="block text-xs text-slate-400 mb-2">Training days (${days.length} per week)</span>
         <div class="flex flex-wrap gap-2">${CAL_ORDER.map(d => {
           const on = days.includes(d);
-          return `<button type="button" data-plan-day="${d}" aria-pressed="${on}" class="min-w-[3.25rem] rounded-full border px-3 py-1.5 text-xs font-medium ${on ? 'border-cyan-400 bg-cyan-400/10 text-cyan-300' : 'border-slate-700 bg-slate-950 text-slate-400'}">${WEEKDAYS[d]}</button>`;
+          return `<button type="button" data-mplan-day="${d}" aria-pressed="${on}" class="min-w-[3.25rem] rounded-full border px-3 py-1.5 text-xs font-medium ${on ? 'border-cyan-400 bg-cyan-400/10 text-cyan-300' : 'border-slate-700 bg-slate-950 text-slate-400'}">${WEEKDAYS[d]}</button>`;
         }).join('')}</div>
       </div>
       ${locked
-        ? `<p class="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-sm text-amber-200">${esc(f.sport)} isn't active on your account${ctx.inPlayApp ? '' : '. Unlock it above, or pick Weightlifting or HIIT, which are free'}.</p>`
+        ? `<p class="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-sm text-amber-200">${esc(f.sport)} isn't active on your account${ctx.inPlayApp ? '' : '. Unlock it on the Train tab, or pick Weightlifting or HIIT there, which are free'}.</p>`
         : ''}
       <div class="flex flex-wrap gap-2">
-        <button type="button" data-plan-create ${locked || !days.length ? 'disabled' : ''} class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50">Create my ${esc(monthName(month))} plan</button>
-        ${editing ? '<button type="button" data-plan-cancel class="rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-300 hover:border-cyan-400">Cancel</button>' : ''}
+        <button type="button" data-mplan-create ${locked || !days.length ? 'disabled' : ''} class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50">Create my ${esc(monthName(month))} plan</button>
+        ${editing ? '<button type="button" data-mplan-cancel class="rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-300 hover:border-cyan-400">Cancel</button>' : ''}
       </div>`;
   }
 
@@ -188,8 +188,8 @@
           <li class="flex gap-2"><span class="w-24 shrink-0 text-xs text-slate-500 pt-0.5">${esc(s.title)} · ${esc(String(s.minutes))}′</span><span class="text-slate-300">${s.items.map(i => esc(i.name)).join(' · ')}</span></li>`).join('')}
         </ol>
         <div class="flex flex-wrap gap-2">
-          <button type="button" data-plan-start="${esc(iso)}" class="rounded-xl bg-cyan-400 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-300">▶ Start guided session</button>
-          <button type="button" data-plan-done="${esc(iso)}" class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:border-cyan-400">${done ? 'Mark as not done' : '✓ Mark as done'}</button>
+          <button type="button" data-mplan-start="${esc(iso)}" class="rounded-xl bg-cyan-400 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-300">▶ Start guided session</button>
+          <button type="button" data-mplan-done="${esc(iso)}" class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:border-cyan-400">${done ? 'Mark as not done' : '✓ Mark as done'}</button>
         </div>
       </div>`;
   }
@@ -213,7 +213,7 @@
       if (iso < startOf(plan)) { cells.push(`<div class="${base} text-slate-700${ring}">${d}</div>`); continue; }
       if (!training) { cells.push(`<div class="${base} text-slate-600${ring}">${d}</div>`); continue; }
       const tone = done ? 'bg-cyan-400 text-slate-950 font-bold' : missed ? 'border border-slate-700 text-slate-500' : 'border border-cyan-400/50 bg-cyan-400/10 text-cyan-200 font-semibold';
-      cells.push(`<button type="button" data-plan-select="${iso}" aria-label="${esc(dayLabel(iso))}${done ? ', done' : missed ? ', missed' : ''}" aria-pressed="${iso === selected}" class="${base} ${tone}${ring}">${done ? '✓' : d}</button>`);
+      cells.push(`<button type="button" data-mplan-select="${iso}" aria-label="${esc(dayLabel(iso))}${done ? ', done' : missed ? ', missed' : ''}" aria-pressed="${iso === selected}" class="${base} ${tone}${ring}">${done ? '✓' : d}</button>`);
     }
     return `
       <div class="grid grid-cols-7 gap-1.5 text-center">
@@ -242,8 +242,8 @@
       body = renderSetup(ctx);
     } else if (!hasAccess(ctx, plan.sport)) {
       body = `
-        <p class="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-sm text-amber-200">Your ${esc(plan.sport)} plan is paused because ${esc(plan.sport)} isn't active on your account.${ctx.inPlayApp ? '' : ' Renew it above and your plan comes back, or make a new plan with a free discipline.'}</p>
-        <button type="button" data-plan-edit class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:border-cyan-400">Make a new plan</button>`;
+        <p class="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-sm text-amber-200">Your ${esc(plan.sport)} plan is paused because ${esc(plan.sport)} isn't active on your account.${ctx.inPlayApp ? '' : ' Renew it on the Train tab and your plan comes back, or make a new plan with a free discipline.'}</p>
+        <button type="button" data-mplan-edit class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:border-cyan-400">Make a new plan</button>`;
     } else {
       const dates = datesFor(plan);
       const done = dates.filter(d => plan.done[d]).length;
@@ -261,7 +261,7 @@
         ${renderCalendar(ctx, plan, dates, selected)}
         <p class="text-[11px] text-slate-500">Week 1 Foundation · Week 2 Build · Week 3 Push (one level harder) · Week 4 Recover (shorter sessions)</p>
         ${selected ? renderSession(ctx, plan, selected) : ''}
-        <button type="button" data-plan-edit class="text-xs text-slate-400 hover:text-cyan-300 underline-offset-2 hover:underline">Change plan</button>`;
+        <button type="button" data-mplan-edit class="text-xs text-slate-400 hover:text-cyan-300 underline-offset-2 hover:underline">Change plan</button>`;
     }
     return `
       <section id="monthly-plan" class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
@@ -292,15 +292,15 @@
     const { state } = ctx;
     const open = root.querySelector('[data-mplan-open]');
     if (open) open.onclick = () => { expanded = true; ctx.render(); const el = document.getElementById('monthly-plan'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-    root.querySelectorAll('[data-plan-day]').forEach(btn => {
+    root.querySelectorAll('[data-mplan-day]').forEach(btn => {
       btn.onclick = () => {
-        const d = Number(btn.getAttribute('data-plan-day'));
+        const d = Number(btn.getAttribute('data-mplan-day'));
         const days = (setupDays || (state.plan && state.plan.days) || DEFAULT_DAYS).slice();
         setupDays = days.includes(d) ? days.filter(x => x !== d) : days.concat(d);
         ctx.render();
       };
     });
-    const create = root.querySelector('[data-plan-create]');
+    const create = root.querySelector('[data-mplan-create]');
     if (create) create.onclick = () => {
       const f = state.workoutForm;
       const days = setupDays || (state.plan && state.plan.days) || DEFAULT_DAYS;
@@ -313,20 +313,20 @@
       const el = document.getElementById('monthly-plan');
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
-    const cancel = root.querySelector('[data-plan-cancel]');
+    const cancel = root.querySelector('[data-mplan-cancel]');
     if (cancel) cancel.onclick = () => { editing = false; setupDays = null; ctx.render(); };
-    const edit = root.querySelector('[data-plan-edit]');
+    const edit = root.querySelector('[data-mplan-edit]');
     if (edit) edit.onclick = () => { editing = true; ctx.render(); };
-    root.querySelectorAll('[data-plan-select]').forEach(btn => {
+    root.querySelectorAll('[data-mplan-select]').forEach(btn => {
       btn.onclick = () => {
-        selectedDate = btn.getAttribute('data-plan-select');
+        selectedDate = btn.getAttribute('data-mplan-select');
         if (state.plan.fresh) { delete state.plan.fresh; ctx.save(); }
         ctx.render();
       };
     });
-    root.querySelectorAll('[data-plan-done]').forEach(btn => {
+    root.querySelectorAll('[data-mplan-done]').forEach(btn => {
       btn.onclick = () => {
-        const iso = btn.getAttribute('data-plan-done');
+        const iso = btn.getAttribute('data-mplan-done');
         if (state.plan.done[iso]) delete state.plan.done[iso];
         else state.plan.done[iso] = true;
         delete state.plan.fresh;
@@ -334,15 +334,15 @@
         ctx.render();
       };
     });
-    root.querySelectorAll('[data-plan-start]').forEach(btn => {
+    root.querySelectorAll('[data-mplan-start]').forEach(btn => {
       btn.onclick = () => {
-        const id = ensureSaved(ctx, btn.getAttribute('data-plan-start'));
+        const id = ensureSaved(ctx, btn.getAttribute('data-mplan-start'));
         delete state.plan.fresh;
         ctx.save();
         ctx.render();
-        // The guided player is opened by the saved workout's own start button.
-        const start = document.querySelector(`[data-start-session="${id}"]`);
-        if (start) start.click();
+        // Open the guided player straight away, whichever tab the calendar is on.
+        const workout = state.workouts.find(w => w.id === id);
+        if (workout && window.SportlabWellness) window.SportlabWellness.startSession(ctx, workout);
       };
     });
   }
