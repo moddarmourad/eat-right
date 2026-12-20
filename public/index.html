@@ -1289,6 +1289,7 @@
           ['🥊', 'Pro discipline plans', 'Boxing, Muay Thai, MMA, BJJ, Wrestling, CrossFit or Hyrox. Fresh workouts every time, for beginner to advanced, at home or in the gym.'],
           ['🔔', 'Guided round timer', 'Real fight rounds and 40/20-style intervals picked for your sport and level, with a boxing bell at every round.'],
           ['🍽', 'Meal generator', 'Type the ingredients you have and get a meal with steps. Included while any discipline is active.'],
+          ['🎁', 'First month: every sport', 'Your first AED 50 payment unlocks all 9 sports for 30 days, so you can try them all. After that, keep the ones you love.'],
           ['🔓', 'No contract', 'Pay AED 50 for 30 days by card or wallet through Ziina. Nothing renews automatically; pay again when you want another month.']
         ];
         return `
@@ -1460,13 +1461,13 @@
               }).join('')}</div>
             </details>
 
-            ${isPaid && (isOwned || wasMember) ? `<p class="text-xs ${isOwned ? 'text-cyan-200/80' : 'text-amber-200'}">${paidNote}</p>` : ''}
+            ${isPaid && (isOwned || wasMember || (!memberships.size && !inPlayApp)) ? `<p class="text-xs ${isOwned ? 'text-cyan-200/80' : 'text-amber-200'}">${paidNote}</p>` : ''}
 
             ${needsCheckout && inPlayApp
               ? '<button type="button" disabled class="w-full rounded-2xl border border-slate-700 px-5 py-4 text-base font-semibold text-slate-400 cursor-not-allowed">🔒 Locked on this account</button>'
               : needsCheckout
               ? `<button type="button" data-buy-discipline="${esc(selectedSport)}" class="sl-cta w-full rounded-2xl bg-cyan-400 px-5 py-4 text-base font-bold text-slate-950">🔓 ${wasMember ? 'Renew' : 'Unlock'} ${esc(selectedSport)} · AED 50 / month</button>
-                 <p class="-mt-2 text-center text-xs text-slate-500">30 days of fresh ${esc(selectedSport)} sessions + meal generator. No auto-renew.</p>`
+                 <p class="-mt-2 text-center text-xs ${memberships.size ? 'text-slate-500' : 'font-semibold text-emerald-300'}">${memberships.size ? `30 days of fresh ${esc(selectedSport)} sessions + meal generator. No auto-renew.` : '🎁 First month: unlocks all 9 sports + meal generator for 30 days. No auto-renew.'}</p>`
               : `<button type="button" data-quick-start class="sl-cta w-full rounded-2xl bg-cyan-400 px-5 py-4 text-base font-bold text-slate-950">▶ Start ${esc(selectedSport)} · ${esc(minutes)} min</button>
                  <div class="-mt-2 flex items-center justify-center gap-4 text-xs">
                    <button type="button" data-quick-save class="text-slate-400 underline-offset-4 hover:text-white hover:underline">Save for later</button>
@@ -1539,6 +1540,7 @@
           ? `Active until ${esc(expiryDate(selectedSport))} · ${left} day${left === 1 ? '' : 's'} left.${canRenew ? ' Renew now to add 30 more days.' : inPlayApp ? '' : ` You can renew in the last ${RENEW_WINDOW_DAYS} days.`}`
           : inPlayApp ? 'This discipline is not active on your account. Weightlifting and HIIT are free to use.'
           : wasMember ? `Your month ended on ${esc(expiryDate(selectedSport))}. Pay AED 50 to continue for another 30 days.`
+          : !memberships.size ? 'First month: your first AED 50 payment unlocks every sport for 30 days. After that, AED 50 per sport for 30 days. Paid securely with Ziina, no automatic charges.'
           : 'AED 50 per month, paid securely with Ziina. Each payment gives 30 days of access; pay again to continue. No automatic charges.';
         const workouts = state.workouts;
         const newcomer = !workouts.length && !ownedDisciplines.size;
@@ -2449,6 +2451,10 @@
               state.feedback = `${checkout.discipline} is active for 30 days on your account.`;
               render();
               await loadEntitlements();
+              // The first payment unlocks every sport.
+              if (ownedDisciplines.size > 1 && [...memberships.values()].every(m => m.expiresAt === (memberships.get(checkout.discipline) || {}).expiresAt)) {
+                state.feedback = '🎁 Your first month is active: every sport is unlocked for 30 days.';
+              }
               render();
               return;
             }

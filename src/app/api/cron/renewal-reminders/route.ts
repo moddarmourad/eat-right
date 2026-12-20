@@ -45,8 +45,15 @@ export async function GET(request: Request) {
     );
     const byId = new Map(accounts.map((a) => [a.user_id, a]));
 
-    let sent = 0;
+    // Sports that end at the same moment came from one payment (the first month unlocks them all): one email each.
+    const groups = new Map<string, typeof due>();
     for (const row of due) {
+      const key = `${row.user_id}|${row.expires_at}`;
+      groups.set(key, [...(groups.get(key) ?? []), row]);
+    }
+    let sent = 0;
+    for (const rows of groups.values()) {
+      const row = rows[0];
       const account = byId.get(row.user_id);
       if (!account?.email) continue;
       const ok = await sendRenewalReminderEmail({
@@ -55,6 +62,7 @@ export async function GET(request: Request) {
         name: account.full_name,
         discipline: row.discipline,
         expiresAt: row.expires_at,
+        allAccess: rows.length > 1,
       });
       if (ok) sent += 1;
     }

@@ -139,8 +139,23 @@ export function sendMembershipConfirmedEmail(input: {
   name?: string | null;
   discipline: string;
   expiresAt: string;
+  /** The member's first payment, which unlocks every sport for 30 days. */
+  allAccess?: boolean;
 }): Promise<boolean> {
   const hi = firstName(input.name);
+  if (input.allAccess) {
+    return sendOnce(`paid:${input.purchaseId}`, "membership_confirmed", input.userId, {
+      to: input.email,
+      subject: "Every sport unlocked ✅",
+      heading: `Welcome to Sportlab${hi ? `, ${hi}` : ""}`,
+      paragraphs: [
+        `Thanks for your payment of AED 50. As your first month, every sport is unlocked until ${formatDate(input.expiresAt)}: Boxing, Muay Thai, MMA, BJJ, Wrestling, CrossFit and Hyrox, plus the meal generator.`,
+        "Open Train, pick any sport, your level and minutes, and start your first session.",
+        "Nothing renews automatically. After this month, each sport is AED 50 for 30 days, and we will email you a few days before it ends.",
+      ],
+      button: { label: "Start training", url: SITE },
+    });
+  }
   return sendOnce(`paid:${input.purchaseId}`, "membership_confirmed", input.userId, {
     to: input.email,
     subject: `${input.discipline} unlocked ✅`,
@@ -160,9 +175,24 @@ export function sendRenewalReminderEmail(input: {
   name?: string | null;
   discipline: string;
   expiresAt: string;
+  /** Several sports end together: the first month, which unlocked every sport. One email covers them all. */
+  allAccess?: boolean;
 }): Promise<boolean> {
   const hi = firstName(input.name);
   const days = Math.max(1, Math.ceil((Date.parse(input.expiresAt) - Date.now()) / 86400000));
+  if (input.allAccess) {
+    return sendOnce(`renew:${input.userId}:all:${input.expiresAt.slice(0, 10)}`, "renewal_reminder", input.userId, {
+      to: input.email,
+      subject: `Your first month ends in ${days} day${days === 1 ? "" : "s"}`,
+      heading: `${hi ? `${hi}, your` : "Your"} first month ends ${formatDate(input.expiresAt)}`,
+      paragraphs: [
+        "Your first month unlocked every sport. To keep training after it ends, pick the sport you want and renew it: AED 50 for 30 days.",
+        "Renewing early adds the 30 days on top of the days you have left, so you lose nothing.",
+        "Open Sportlab, go to Train, pick your sport and tap Renew.",
+      ],
+      button: { label: "Choose your sport", url: SITE },
+    });
+  }
   return sendOnce(
     `renew:${input.userId}:${input.discipline}:${input.expiresAt.slice(0, 10)}`,
     "renewal_reminder",

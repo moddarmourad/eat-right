@@ -12,7 +12,11 @@ export const paidDisciplines = [
   "Hyrox",
 ] as const;
 
-/** AED 50 (in fils) buys 30 days of one discipline. Ziina has no subscriptions, so members renew by paying again. */
+/**
+ * AED 50 (in fils) buys 30 days of one discipline. A member's very first payment unlocks every paid
+ * discipline for those 30 days (done in the sportlab_grant_month database function).
+ * Ziina has no subscriptions, so members renew by paying again.
+ */
 export const MONTHLY_PRICE_FILS = 5000;
 export const RENEW_WINDOW_DAYS = 7;
 
@@ -145,7 +149,12 @@ async function sendPaymentEmail(purchase: Purchase, expiresAt: string): Promise<
     );
     const account = rows[0];
     if (!account?.email) return;
+    // The first payment's 30 days cover every discipline, all linked to this purchase.
+    const covered = await supabaseAdminRequest<{ discipline: string }[]>(
+      `sportlab_discipline_entitlements?select=discipline&purchase_id=eq.${encodeURIComponent(purchase.id)}`
+    );
     await sendMembershipConfirmedEmail({
+      allAccess: covered.length > 1,
       purchaseId: purchase.id,
       userId: purchase.user_id,
       email: account.email,
