@@ -383,29 +383,61 @@
       const lead = (first.getDay() + 6) % 7;
       const daysIn = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
       const cells = [];
-      for (let i = 0; i < lead; i += 1) cells.push('<span></span>');
+      const typesSeen = new Set();
+      for (let i = 0; i < lead; i += 1) cells.push('<span class="sl-mcell-empty" aria-hidden="true"></span>');
       for (let d = 1; d <= daysIn; d += 1) {
         const iso = `${selected.slice(0, 7)}-${pad(d)}`;
         const s = dayScore(state, iso);
-        const workout = eventsOn(state, iso).some(e => e.type === 'workout');
+        const list = eventsOn(state, iso);
+        list.forEach(e => typesSeen.add(e.type));
         const pct = s ? s.pct : 0;
-        const tone = iso > today || !s ? '' : pct >= 0.99 ? 'sl-mday-full' : pct >= 0.6 ? 'sl-mday-good' : pct > 0 ? 'sl-mday-some' : 'sl-mday-miss';
-        cells.push(`<button type="button" data-plan-day="${iso}" class="sl-mday ${tone} ${iso === today ? 'sl-mday-today' : ''} ${iso === selected ? 'sl-mday-sel' : ''}" aria-label="${dateOf(iso).toDateString()}${s ? `, ${s.done} of ${s.total} done` : ''}">
-          <span>${d}</span>${workout ? '<i aria-hidden="true">🥊</i>' : ''}</button>`);
+        const tone = iso > today || !s ? '' : pct >= 0.99 ? 'sl-mday-full' : pct >= 0.6 ? 'sl-mday-good' : pct > 0 ? 'sl-mday-some' : iso === today ? '' : 'sl-mday-miss';
+        const badge = iso > today || !s ? '' : pct >= 0.99 ? '<b class="sl-mbadge sl-mbadge-full" aria-hidden="true">✓</b>'
+          : pct > 0 ? `<b class="sl-mbadge" aria-hidden="true">${s.done}/${s.total}</b>` : iso === today ? '' : '<b class="sl-mbadge sl-mbadge-miss" aria-hidden="true">•</b>';
+        // Phones: the day's main thing in full (the workout, or Rest) plus a coloured dot per other item.
+        const main = list.find(e => e.type === 'workout');
+        const mainLabel = main ? (main.title || 'Workout').replace(/\s+session$/i, '') : (list.length ? 'Rest' : '');
+        const mainDone = main && isDone(state, iso, main.id);
+        const dotTypes = [...new Set(list.filter(e => e !== main).map(e => e.type))];
+        const phone = list.length ? `<span class="sl-mphone">
+            <span class="sl-mmain ${main ? `${TYPES.workout.chip}` : 'sl-mmain-rest'} ${mainDone ? 'sl-mpill-done' : ''}"><em>${esc(mainLabel)}</em></span>
+            <span class="sl-mdots" aria-hidden="true">${dotTypes.slice(0, 8).map(t => `<i class="${TYPES[t].rail}"></i>`).join('')}</span>
+          </span>` : '';
+        const room = list.length > 4 ? 3 : 4;
+        const ordered = main ? [main, ...list.filter(e => e !== main)] : list;
+        const pills = ordered.slice(0, room).map(e => {
+          const T = TYPES[e.type];
+          const done = isDone(state, iso, e.id);
+          return `<span class="sl-mpill ${T.chip} ${done ? 'sl-mpill-done' : ''}"><i class="${T.rail}" aria-hidden="true"></i><span aria-hidden="true">${T.emoji}</span><em>${esc(e.title || T.label)}</em></span>`;
+        }).join('');
+        const more = list.length - room > 0 ? `<span class="sl-mmore">+${list.length - room} more</span>` : '';
+        const names = list.map(e => `${fmtTime(e.time)} ${e.title || TYPES[e.type].label}`).join(', ');
+        cells.push(`<button type="button" data-plan-day="${iso}" data-keep-view="1" class="sl-mcell ${tone} ${iso === today ? 'sl-mday-today' : ''} ${iso === selected ? 'sl-mday-sel' : ''} ${iso < today ? 'sl-mcell-past' : ''}" aria-pressed="${iso === selected}" aria-label="${dateOf(iso).toDateString()}${s ? `, ${s.done} of ${s.total} done` : ''}${names ? `: ${esc(names)}` : ', nothing planned'}">
+          <span class="sl-mtop"><span class="sl-mnum">${d}</span>${badge}</span>
+          ${phone}<span class="sl-mlist">${pills}${more}</span></button>`);
       }
+      const keys = Object.keys(TYPES).filter(k => typesSeen.has(k));
+      const dayTitle = isToday ? 'Today' : dateOf(selected).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
       return `
         <div class="flex items-center justify-between">
-          <button type="button" data-plan-month="-1" class="h-9 w-9 rounded-xl text-lg text-slate-300 hover:bg-slate-800" aria-label="Previous month">‹</button>
-          <p class="font-display text-lg font-bold text-white">${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</p>
-          <button type="button" data-plan-month="1" class="h-9 w-9 rounded-xl text-lg text-slate-300 hover:bg-slate-800" aria-label="Next month">›</button>
+          <button type="button" data-plan-month="-1" class="h-10 w-10 rounded-xl text-xl text-slate-300 hover:bg-slate-800" aria-label="Previous month">‹</button>
+          <div class="text-center">
+            <p class="font-display text-lg font-bold text-white">${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</p>
+            ${selected.slice(0, 7) !== today.slice(0, 7) ? '<button type="button" data-plan-today class="text-[11px] font-semibold text-cyan-300">Back to today</button>' : ''}
+          </div>
+          <button type="button" data-plan-month="1" class="h-10 w-10 rounded-xl text-xl text-slate-300 hover:bg-slate-800" aria-label="Next month">›</button>
         </div>
-        <div class="mt-2 grid grid-cols-7 gap-1 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-500">${WEEK.map(d => `<span>${DAY_SHORT[d].slice(0, 2)}</span>`).join('')}</div>
-        <div class="mt-1 grid grid-cols-7 gap-1">${cells.join('')}</div>
-        <div class="mt-3 flex flex-wrap gap-3 text-[11px] text-slate-400">
-          <span class="flex items-center gap-1"><i class="sl-key sl-mday-full"></i>All done</span>
-          <span class="flex items-center gap-1"><i class="sl-key sl-mday-good"></i>Most</span>
-          <span class="flex items-center gap-1"><i class="sl-key sl-mday-some"></i>Some</span>
-          <span class="flex items-center gap-1"><i class="sl-key sl-mday-miss"></i>Missed</span>
+        <div class="sl-mgrid sl-mhead" aria-hidden="true">${WEEK.map(d => `<span>${DAY_SHORT[d]}</span>`).join('')}</div>
+        <div class="sl-mgrid">${cells.join('')}</div>
+        ${keys.length ? `<div class="flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-slate-300">${keys.map(k => `<span class="flex items-center gap-1"><i class="sl-tkey ${TYPES[k].rail}" aria-hidden="true"></i>${TYPES[k].emoji} ${TYPES[k].label}</span>`).join('')}</div>` : ''}
+        <div class="flex flex-wrap gap-3 text-[11px] text-slate-400">
+          <span class="flex items-center gap-1"><b class="sl-mbadge sl-mbadge-full">✓</b>All done</span>
+          <span class="flex items-center gap-1"><b class="sl-mbadge">2/4</b>Part done</span>
+          <span class="flex items-center gap-1"><b class="sl-mbadge sl-mbadge-miss">•</b>Missed</span>
+        </div>
+        <div class="sl-mday-panel rounded-2xl border border-slate-800 bg-slate-950/60 p-3 space-y-2" aria-live="polite">
+          <p class="text-sm font-bold text-white">${dayTitle}</p>
+          <ul class="space-y-2">${timeline}</ul>
         </div>`;
     })();
 
@@ -624,7 +656,8 @@
         if (s && s.done === s.total && day[id]) toast('🏆 Every item done today. Legendary.');
       };
     });
-    document.querySelectorAll('[data-plan-day]').forEach(b => { b.onclick = () => { selected = b.dataset.planDay; view = 'day'; ctx.render(); }; });
+    document.querySelectorAll('[data-plan-day]').forEach(b => { b.onclick = () => { selected = b.dataset.planDay; if (!b.dataset.keepView) view = 'day'; ctx.render(); }; });
+    document.querySelectorAll('[data-plan-today]').forEach(b => { b.onclick = () => { selected = ctx.todayISO ? ctx.todayISO() : isoOf(new Date()); ctx.render(); }; });
     document.querySelectorAll('[data-plan-week]').forEach(b => { b.onclick = () => { selected = shift(selected, Number(b.dataset.planWeek)); ctx.render(); }; });
     document.querySelectorAll('[data-plan-month]').forEach(b => {
       b.onclick = () => { const d = dateOf(`${selected.slice(0, 7)}-01`); d.setMonth(d.getMonth() + Number(b.dataset.planMonth)); selected = isoOf(d); ctx.render(); };
