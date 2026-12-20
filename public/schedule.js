@@ -88,6 +88,8 @@
   }
 
   function workoutFor(plan, iso) {
+    // A day in another month uses the same settings, counted from that month's 1st.
+    if (monthKey(iso) !== plan.month) plan = Object.assign({}, plan, { month: monthKey(iso), start: `${monthKey(iso)}-01` });
     const s = sessionSettings(plan, iso);
     const workout = window.SportlabWorkouts.generate({
       sport: plan.sport,
@@ -268,14 +270,17 @@
     if (!plan) return '';
     const esc = ctx.esc;
     const today = ctx.todayISO();
-    const dates = datesFor(plan);
+    // Follow the day the member picked in the planner above (today by default).
+    const picked = window.SportlabPlanner && window.SportlabPlanner.selectedDay && window.SportlabPlanner.selectedDay();
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(picked || '') ? picked : today;
+    const dayName = day === today ? 'today' : new Date(`${day}T12:00:00`).toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'short' });
     let body;
-    if (dates.includes(today)) {
-      body = renderSession(ctx, plan, today);
+    if (plan.days.includes(weekdayOf(day))) {
+      body = renderSession(ctx, plan, day);
     } else {
       let next = null;
       for (let i = 1; i <= 7 && !next; i += 1) {
-        const d = new Date(`${today}T12:00:00`);
+        const d = new Date(`${day}T12:00:00`);
         d.setDate(d.getDate() + i);
         if (plan.days.includes(d.getDay())) next = d;
       }
@@ -283,14 +288,14 @@
         <div class="rounded-xl border border-slate-800 bg-slate-950 px-4 py-6 text-center">
           <p class="text-4xl" aria-hidden="true">😴</p>
           <p class="font-display text-3xl font-bold text-white mt-2">Rest</p>
-          <p class="text-sm text-slate-400 mt-1">No workout today. Recover, eat well, drink water.</p>
+          <p class="text-sm text-slate-400 mt-1">No workout ${esc(day === today ? 'today' : 'on ' + dayName)}. Recover, eat well, drink water.</p>
           ${next ? `<p class="text-xs text-cyan-300 mt-3">Next workout: ${esc(next.toLocaleDateString('en', { weekday: 'long' }))} · ${esc(plan.sport)}</p>` : ''}
         </div>`;
     }
     return `
       <section id="monthly-plan" class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-3">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Today's workout</p>
+          <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">${day === today ? "Today's workout" : esc('Workout · ' + dayName)}</p>
           <p class="text-xs text-slate-400 mt-1">${esc(plan.sport)} · trains ${plan.days.map(d => WEEKDAYS[d]).join(', ')}</p>
         </div>
         ${body}

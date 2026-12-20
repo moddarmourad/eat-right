@@ -756,5 +756,5 @@
     find: (state, id) => (state.agenda && Array.isArray(state.agenda.events) ? state.agenda.events.find(x => x.id === id) : null)
   };
 
-  window.SportlabPlanner = { render, bind, load, ensure, TYPES, api };
+  window.SportlabPlanner = { render, bind, load, ensure, TYPES, api, selectedDay: () => selected };
 })();
