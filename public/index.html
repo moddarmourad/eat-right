@@ -1492,7 +1492,7 @@
         const newcomer = !workouts.length && !ownedDisciplines.size;
         return `
           <div class="space-y-5">
-            ${newcomer ? renderHero() : ''}
+            ${renderHero()}
             ${renderQuickStart({ selectedSport, isPaid, isOwned, needsCheckout, wasMember, canRenew, paidNote })}
             ${newcomer && !inPlayApp ? renderMembershipCard() : ''}
             <section class="space-y-3">
