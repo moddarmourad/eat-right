@@ -815,8 +815,12 @@
       state.workouts = state.workouts.filter(workout => workoutDisciplines.includes(workout.sport));
       // A notification can open a tab directly (?tab=plan).
       const tabParam = new URLSearchParams(location.search).get('tab');
-      state.activeTab = ['plan', 'nutrition', 'progress', 'profile'].includes(tabParam) ? tabParam : 'workouts';
-      let userNavigated = !!tabParam;
+      // A refresh stays on the tab you were on; a new visit opens on Train.
+      let lastTab = '';
+      try { lastTab = sessionStorage.getItem('sl_tab') || ''; } catch { /* private mode */ }
+      const startTab = tabParam || lastTab;
+      state.activeTab = ['plan', 'nutrition', 'progress', 'profile'].includes(startTab) ? startTab : 'workouts';
+      let userNavigated = !!startTab;
       if (!workoutDisciplines.includes(state.workoutForm.sport)) state.workoutForm.sport = 'Weightlifting';
       if (!['Home', 'Gym'].includes(state.workoutForm.location)) state.workoutForm.location = 'Home';
       state.workoutForm.equipment = state.workoutForm.equipment.filter(item => equipmentOptions.includes(item));
@@ -1681,6 +1685,7 @@
       });
 
       function render() {
+        try { sessionStorage.setItem('sl_tab', state.activeTab); } catch { /* private mode */ }
         if (state.activeTab === 'admin' && !adminUnlocked) state.activeTab = 'workouts';
         // Sportlab uses the dark theme only.
         document.documentElement.className = 'dark';
@@ -2010,9 +2015,7 @@
         if (ownedDisciplines.size && !ownedDisciplines.has(current) && (paidDisciplines.has(current) || !state.sportPicked)) {
           state.workoutForm.sport = workoutDisciplines.find(sport => ownedDisciplines.has(sport)) || current;
         }
-        // Members open on their dashboard, unless they already moved somewhere this visit.
         if (ownedDisciplines.size) {
-          if (!userNavigated && state.activeTab === 'workouts') { state.activeTab = 'plan'; save(); setTimeout(render, 0); }
           window.SportlabPlanner.load(diaryCtx);
         }
         return true;
