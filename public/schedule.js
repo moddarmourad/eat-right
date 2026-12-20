@@ -222,52 +222,76 @@
       </div>`;
   }
 
-  function render(ctx) {
+  /** Training weekdays: the member's recurring workouts in the day planner, else the plan's own days. */
+  function plannerDays(ctx) {
+    const a = ctx.state.agenda;
+    const set = new Set();
+    (a && Array.isArray(a.events) ? a.events : []).forEach(e => {
+      if (e && e.type === 'workout' && e.on !== false && Array.isArray(e.days)) e.days.forEach(d => { if (Number.isInteger(d) && d >= 0 && d <= 6) set.add(d); });
+    });
+    return [...set].sort((x, y) => x - y);
+  }
+
+  /** The sport the member trains: the Train tab sport when it's unlocked, else their first membership. */
+  function memberSport(ctx) {
+    const f = ctx.state.workoutForm.sport;
+    if (hasAccess(ctx, f)) return f;
+    return [...ctx.ownedDisciplines][0] || f;
+  }
+
+  /** Keep a plan for this month in step with the member's sport and training days, without asking. */
+  function ensurePlan(ctx) {
     rollOver(ctx);
-    const { state, esc } = ctx;
-    const plan = state.plan;
-    const showSetup = !plan || editing;
-    if (!plan && !editing && !expanded) {
-      return `
-      <section id="monthly-plan">
-        <button type="button" data-mplan-open class="sl-card flex w-full items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900 px-4 py-4 text-left hover:border-cyan-400/50">
-          <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-400/10 text-2xl" aria-hidden="true">📅</span>
-          <span class="min-w-0 flex-1"><span class="block text-sm font-bold text-white">Plan a whole month of workouts</span><span class="block text-xs text-slate-400">Pick your training days once. Sportlab fills the calendar.</span></span>
-          <span class="text-xl text-cyan-300" aria-hidden="true">›</span>
-        </button>
-      </section>`;
+    const { state } = ctx;
+    const month = monthKey(ctx.todayISO());
+    const sport = memberSport(ctx);
+    if (!hasAccess(ctx, sport)) return null;
+    const agendaDays = plannerDays(ctx);
+    let plan = validPlan(state.plan) ? state.plan : null;
+    if (!plan || plan.month !== month || plan.sport !== sport || !hasAccess(ctx, plan.sport)) {
+      const keep = plan && plan.month === month ? plan.done : {};
+      const days = agendaDays.length ? agendaDays : (plan && plan.days) || DEFAULT_DAYS;
+      plan = newPlan(ctx, Object.assign({}, state.workoutForm, { sport, days }), month, `${month}-01`);
+      plan.done = Object.assign({}, keep);
+      state.plan = plan;
+      commit(ctx);
+    } else if (agendaDays.length && agendaDays.join() !== plan.days.join()) {
+      plan.days = agendaDays;
+      commit(ctx);
     }
+    if (plan.fresh) { delete plan.fresh; ctx.save(); }
+    return plan;
+  }
+
+  function render(ctx) {
+    const plan = ensurePlan(ctx);
+    if (!plan) return '';
+    const esc = ctx.esc;
+    const today = ctx.todayISO();
+    const dates = datesFor(plan);
     let body;
-    if (showSetup) {
-      body = renderSetup(ctx);
-    } else if (!hasAccess(ctx, plan.sport)) {
-      body = `
-        <p class="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-sm text-amber-200">Your ${esc(plan.sport)} plan is paused because ${esc(plan.sport)} isn't active on your account.${ctx.inPlayApp ? '' : ' Renew it on the Train tab and your plan comes back, or make a new plan with a free discipline.'}</p>
-        <button type="button" data-mplan-edit class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:border-cyan-400">Make a new plan</button>`;
+    if (dates.includes(today)) {
+      body = renderSession(ctx, plan, today);
     } else {
-      const dates = datesFor(plan);
-      const done = dates.filter(d => plan.done[d]).length;
-      const selected = defaultSelection(plan, dates, ctx.todayISO());
+      let next = null;
+      for (let i = 1; i <= 7 && !next; i += 1) {
+        const d = new Date(`${today}T12:00:00`);
+        d.setDate(d.getDate() + i);
+        if (plan.days.includes(d.getDay())) next = d;
+      }
       body = `
-        ${plan.fresh ? `<p class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 px-4 py-2.5 text-sm text-cyan-200">🎉 Your new ${esc(monthName(plan.month))} plan is ready.</p>` : ''}
-        <div class="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h3 class="font-display text-xl font-bold text-white">${esc(monthName(plan.month, { year: 'numeric' }))}</h3>
-            <p class="text-xs text-slate-400">${esc(plan.sport)} · ${esc(plan.level)} · ${esc(plan.duration)} · ${esc(plan.location)} · ${plan.days.length} days a week</p>
-          </div>
-          <span class="text-xs text-slate-400 tabular-nums">${done} of ${dates.length} sessions done</span>
-        </div>
-        <div class="h-2 overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-valuemin="0" aria-valuemax="${dates.length}" aria-valuenow="${done}" aria-label="Sessions done this month"><div class="h-full rounded-full bg-cyan-400" style="width:${dates.length ? Math.round(done / dates.length * 100) : 0}%"></div></div>
-        ${renderCalendar(ctx, plan, dates, selected)}
-        <p class="text-[11px] text-slate-500">Week 1 Foundation · Week 2 Build · Week 3 Push (one level harder) · Week 4 Recover (shorter sessions)</p>
-        ${selected ? renderSession(ctx, plan, selected) : ''}
-        <button type="button" data-mplan-edit class="text-xs text-slate-400 hover:text-cyan-300 underline-offset-2 hover:underline">Change plan</button>`;
+        <div class="rounded-xl border border-slate-800 bg-slate-950 px-4 py-6 text-center">
+          <p class="text-4xl" aria-hidden="true">😴</p>
+          <p class="font-display text-3xl font-bold text-white mt-2">Rest</p>
+          <p class="text-sm text-slate-400 mt-1">No workout today. Recover, eat well, drink water.</p>
+          ${next ? `<p class="text-xs text-cyan-300 mt-3">Next workout: ${esc(next.toLocaleDateString('en', { weekday: 'long' }))} · ${esc(plan.sport)}</p>` : ''}
+        </div>`;
     }
     return `
-      <section id="monthly-plan" class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
+      <section id="monthly-plan" class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-3">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Monthly plan</p>
-          <h2 class="font-display text-2xl font-bold text-white mt-1">Your schedule for the month</h2>
+          <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Today's workout</p>
+          <p class="text-xs text-slate-400 mt-1">${esc(plan.sport)} · trains ${plan.days.map(d => WEEKDAYS[d]).join(', ')}</p>
         </div>
         ${body}
       </section>`;
