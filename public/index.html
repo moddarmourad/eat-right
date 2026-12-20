@@ -1701,7 +1701,7 @@
             if (picked && picked.offsetLeft > rail.clientWidth - 40) rail.scrollLeft = picked.offsetLeft - 20;
           }
         }
-        else if (state.activeTab === 'plan') main.innerHTML = `${window.SportlabPlanner.render(diaryCtx)}<div class="mt-5">${window.SportlabPlan.render(diaryCtx)}</div>`;
+        else if (state.activeTab === 'plan') main.innerHTML = `${window.SportlabPlanner.render(diaryCtx)}${ownedDisciplines.size ? `<div class="mt-5">${window.SportlabPlan.render(diaryCtx)}</div>` : ''}`; // the whole Plan tab is for members
         else if (state.activeTab === 'progress') main.innerHTML = renderProgressTab();
         else if (state.activeTab === 'profile') main.innerHTML = renderProfileTab();
         else if (state.activeTab === 'admin') main.innerHTML = renderAdminTab();

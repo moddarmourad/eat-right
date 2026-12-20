@@ -268,7 +268,7 @@
             </li>`).join('')}
         </ul>
         ${ctx.inPlayApp ? '' : '<button type="button" data-plan-unlock class="sl-cta mt-5 w-full rounded-2xl bg-cyan-400 px-5 py-4 text-base font-bold text-slate-950">🔓 Unlock my plan · AED 50 / month</button>'}
-        <p class="mt-2 text-center text-xs text-slate-500">Includes your discipline's workouts, the daily planner and reminders.</p>
+        <p class="mt-2 text-center text-xs text-slate-500">Includes your discipline's workouts, the daily planner, the monthly workout calendar and reminders.</p>
       </section>`;
   }
 
