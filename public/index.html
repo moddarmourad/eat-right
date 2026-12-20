@@ -209,17 +209,16 @@
     .sl-h2-strip img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block}
     .sl-h2-strip img{filter:grayscale(1) contrast(1.15) brightness(.55);transition:filter .3s}
     .sl-h2-strip:hover img{filter:grayscale(1) contrast(1.15) brightness(.8)}
-    .sl-h2-strip[aria-checked="true"]{flex-grow:5;cursor:default;box-shadow:inset 0 0 0 1px rgba(103,232,249,.35)}
+    .sl-h2-strip[aria-checked="true"]{cursor:default;box-shadow:inset 0 0 0 1px rgba(103,232,249,.35)}
     .sl-h2-strip[aria-checked="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#0ea5e9,#22d3ee);z-index:2}
     .sl-h2-strip[aria-checked="true"] img{filter:none}
     .sl-h2-strip-name{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%) rotate(180deg);writing-mode:vertical-rl;white-space:nowrap;font-family:'Afacad Flux',sans-serif;font-weight:800;font-size:13px;letter-spacing:.32em;text-transform:uppercase;color:rgba(255,255,255,.82);text-shadow:0 2px 10px rgba(0,0,0,.8)}
-    .sl-h2-strip[aria-checked="true"] .sl-h2-strip-name{display:none}
+    .sl-h2-strip[aria-checked="true"] .sl-h2-strip-name{color:#67e8f9}
     .sl-h2-strip:focus-visible{outline:2px solid #22d3ee;outline-offset:-2px}
     .sl-h2-shade{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(2,6,23,.78) 0%,rgba(2,6,23,.15) 30%,rgba(2,6,23,0) 50%,rgba(2,6,23,.9) 100%)}
     .sl-h2 .sl-h2-title{z-index:2;top:34px;pointer-events:none;text-shadow:0 6px 30px rgba(2,6,23,.6)}
     @media (min-width:768px){
       .sl-h2-strips{gap:3px}
-      .sl-h2-strip[aria-checked="true"]{flex-grow:3.2}
       .sl-h2-strip-name{top:16px;left:6px;right:6px;transform:none;writing-mode:horizontal-tb;text-align:center;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:.08em}
       .sl-h2.sl-h2-split .sl-h2-title{top:64px}
       .sl-h2-shade{background:linear-gradient(180deg,rgba(2,6,23,.6) 0%,rgba(2,6,23,0) 34%,rgba(2,6,23,0) 55%,rgba(2,6,23,.85) 100%)}
