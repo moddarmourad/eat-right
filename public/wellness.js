@@ -179,6 +179,8 @@
           </div>
           <button type="button" id="rem-toggle" role="switch" aria-checked="${rem.on ? 'true' : 'false'}" class="sl-switch ${rem.on ? 'sl-switch-on' : ''}"><span class="sr-only">Reminders on</span></button>
         </div>
+        ${rem.on ? '' : '<p class="text-xs text-slate-400">Switch on to set meal, water and training times.</p>'}
+        ${!rem.on ? '' : `
         <p role="status" class="rounded-xl border ${rem.on && perm === 'granted' ? 'border-cyan-400/30 bg-cyan-400/5 text-cyan-100' : 'border-slate-700 bg-slate-950 text-slate-300'} px-4 py-3 text-sm">${esc(statusText)}</p>
 
         <div>
@@ -227,6 +229,7 @@
           <button type="button" id="rem-test" class="rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:border-cyan-400">Send a test reminder</button>
         </div>
         <p class="text-xs text-slate-400">The calendar file works on iPhone and Android: open it and choose “Add all”. Your phone then rings at each time every day, even when Sportlab is closed.</p>
+        `}
       </section>`;
   }
 
@@ -293,6 +296,7 @@
         commit();
       };
     });
+    if (!document.getElementById('rem-add')) return; // settings are folded while reminders are off
     document.getElementById('rem-add').onsubmit = event => {
       event.preventDefault();
       const form = event.target;
@@ -800,7 +804,8 @@
   /* ---------------- Store badges ---------------- */
 
   function renderStoreBadges(ctx) {
-    if (ctx.inPlayApp) return '';
+    // Hidden until the apps are live in the stores: "coming soon" badges only add scrolling.
+    if (ctx.inPlayApp || !ctx.storesLive) return '';
     const badge = (icon, small, big) => `
       <span class="sl-store inline-flex items-center gap-2.5 rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 py-2">
         ${icon}

@@ -1549,8 +1549,6 @@
         const name = accountSession && (accountSession.name || accountSession.email);
         return `
           <div class="space-y-5">
-          ${window.SportlabWellness.renderReminders(diaryCtx)}
-          ${renderLaunchSound()}
           <section class="max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
             <div>
               <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Profile settings</p>
@@ -1611,6 +1609,8 @@
               <p class="text-xs text-slate-400">If email confirmation is enabled, verify your address before signing in. Workout and progress logs remain on this device.</p>
             `}
           </section>
+          ${window.SportlabWellness.renderReminders(diaryCtx)}
+          ${renderLaunchSound()}
           </div>
         `;
       }
@@ -1782,6 +1782,7 @@
         document.querySelectorAll('[data-pick-sport]').forEach(button => {
           button.onclick = () => {
             state.workoutForm.sport = button.getAttribute('data-pick-sport');
+          state.sportPicked = true;
             state.feedback = '';
             buzz();
             save();
@@ -1983,7 +1984,8 @@
           .map(m => [m.discipline, { expiresAt: m.expiresAt, active: m.active === true }]));
         // Open on a discipline they can train, rather than a locked one.
         const current = state.workoutForm.sport;
-        if (paidDisciplines.has(current) && !ownedDisciplines.has(current) && ownedDisciplines.size) {
+        // Also when they never picked one themselves: a Boxing member should open on Boxing, not the free default.
+        if (ownedDisciplines.size && !ownedDisciplines.has(current) && (paidDisciplines.has(current) || !state.sportPicked)) {
           state.workoutForm.sport = workoutDisciplines.find(sport => ownedDisciplines.has(sport)) || current;
         }
         // Members open on their dashboard, unless they already moved somewhere this visit.

@@ -25,6 +25,7 @@
   let pushTimer = null;
   let setupDays = null;
   let editing = false;
+  let expanded = false; // the setup form stays folded until asked for, so the Train tab is just pick → Start
 
   function pad(n) { return String(n).padStart(2, '0'); }
   function monthKey(iso) { return iso.slice(0, 7); }
@@ -226,6 +227,16 @@
     const { state, esc } = ctx;
     const plan = state.plan;
     const showSetup = !plan || editing;
+    if (!plan && !editing && !expanded) {
+      return `
+      <section id="monthly-plan">
+        <button type="button" data-mplan-open class="sl-card flex w-full items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900 px-4 py-4 text-left hover:border-cyan-400/50">
+          <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-400/10 text-2xl" aria-hidden="true">📅</span>
+          <span class="min-w-0 flex-1"><span class="block text-sm font-bold text-white">Plan a whole month of workouts</span><span class="block text-xs text-slate-400">Pick your training days once. Sportlab fills the calendar.</span></span>
+          <span class="text-xl text-cyan-300" aria-hidden="true">›</span>
+        </button>
+      </section>`;
+    }
     let body;
     if (showSetup) {
       body = renderSetup(ctx);
@@ -279,6 +290,8 @@
     const root = document.getElementById('monthly-plan');
     if (!root) return;
     const { state } = ctx;
+    const open = root.querySelector('[data-mplan-open]');
+    if (open) open.onclick = () => { expanded = true; ctx.render(); const el = document.getElementById('monthly-plan'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     root.querySelectorAll('[data-plan-day]').forEach(btn => {
       btn.onclick = () => {
         const d = Number(btn.getAttribute('data-plan-day'));
