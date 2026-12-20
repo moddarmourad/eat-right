@@ -1317,6 +1317,11 @@
         return { workouts, target, active, kcal, water, pct: Math.min(100, Math.round(workouts / target * 100)) };
       }
 
+      let memberCount = null;
+      fetch('/api/members').then(r => r.ok ? r.json() : null).then(d => {
+        const n = d && Number(d.members);
+        if (n > 0) { memberCount = n; if (state.activeTab === 'workouts') render(); }
+      }).catch(() => {});
       function renderHero() {
         const wk = heroWeek();
         const member = ownedDisciplines.size > 0;
@@ -1332,7 +1337,7 @@
             <button type="button" data-hero-start class="sl-h2-cta sl-h2-cta-m">Start training <span aria-hidden="true">↗</span></button>
             <div class="sl-h2-cards">
               <div class="sl-h2-card sl-h2-sports">
-                <b>9 sports</b><span>Free to start</span>
+                ${memberCount ? `<b>${memberCount >= 1000 ? (memberCount / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : memberCount}+</b><span>People training with us</span>` : `<b>9 sports</b><span>Free to start</span>`}
                 <div class="sl-h2-avatars" aria-hidden="true"><i>🥊</i><i>🦵</i><i>🥋</i><i>🏃</i><i class="plus">+</i></div>
               </div>
               <div class="sl-h2-card sl-h2-week">
