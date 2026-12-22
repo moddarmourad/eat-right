@@ -1734,6 +1734,47 @@
         `;
       }
 
+      /* Signed-in account card: who you are, then one tile per membership. */
+      function renderAccountSummary() {
+        const email = accountSession.email || '';
+        const initial = (accountSession.name || email || '?').trim().charAt(0).toUpperCase();
+        const sports = Array.from(memberships.keys());
+        const active = sports.filter(sport => ownedDisciplines.has(sport));
+        const ended = sports.filter(sport => !ownedDisciplines.has(sport));
+        const activeDates = new Set(active.map(expiryDate));        // "15 Jan 2027": short enough to stay on one line in a phone tile.
+        const shortDate = sport => { const m = memberships.get(sport); return m && m.expiresAt ? new Date(m.expiresAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
+
+        const sameDate = active.length > 1 && activeDates.size === 1;
+        const tile = (sport, on) => `
+          <li class="flex items-center gap-2.5 rounded-xl border ${on ? 'border-emerald-400/25 bg-emerald-400/5' : 'border-slate-800 bg-slate-950'} px-3 py-2.5">
+            <span class="h-2 w-2 shrink-0 rounded-full ${on ? 'bg-emerald-400' : 'bg-slate-600'}" aria-hidden="true"></span>
+            <span class="min-w-0">
+              <span class="block truncate text-sm font-semibold ${on ? 'text-white' : 'text-slate-400'}">${esc(sport)}</span>
+              ${on && sameDate ? '' : `<span class="block whitespace-nowrap text-xs ${on ? 'text-slate-400' : 'text-slate-500'}">${on ? 'Until' : 'Ended'} ${esc(shortDate(sport))}</span>`}
+            </span>
+          </li>`;
+        return `
+          <div class="rounded-xl border border-slate-800 bg-slate-950 p-4 space-y-4">
+            <div class="flex items-center gap-3">
+              <span class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-cyan-400/15 font-display text-lg font-bold text-cyan-300" aria-hidden="true">${esc(initial)}</span>
+              <div class="min-w-0">
+                <p class="text-xs text-slate-400">Signed in as</p>
+                <p class="truncate text-sm font-semibold text-white">${esc(email)}</p>
+              </div>
+            </div>
+            ${sports.length ? `
+              <div class="border-t border-slate-800 pt-4">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                  <p class="text-sm font-semibold text-white">Your memberships</p>
+                  <p class="text-xs text-slate-400">${active.length ? `${active.length} active${sameDate ? ` · all until ${esc(expiryDate(active[0]))}` : ''}` : 'None active'}</p>
+                </div>
+                <ul class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  ${active.map(sport => tile(sport, true)).join('')}${ended.map(sport => tile(sport, false)).join('')}
+                </ul>
+              </div>` : `<p class="border-t border-slate-800 pt-4 text-sm text-slate-400">No paid disciplines active yet.</p>`}
+          </div>`;
+      }
+
       function renderProfileTab() {
         const name = accountSession && (accountSession.name || accountSession.email);
         return `
@@ -1756,10 +1797,7 @@
             ` : ''}
             ${accountSession ? `
               ${accountMessage && accountMode !== 'newpassword' ? `<p role="status" class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 px-4 py-3 text-sm text-cyan-100">${esc(accountMessage)}</p>` : ''}
-              <div class="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 text-sm text-slate-200">
-                Signed in as <span class="font-semibold text-white">${esc(accountSession.email)}</span>.
-                ${memberships.size ? `Your memberships: ${Array.from(memberships.keys()).map(sport => `${esc(sport)} (${ownedDisciplines.has(sport) ? `active until ${esc(expiryDate(sport))}` : `ended ${esc(expiryDate(sport))}`})`).join(', ')}.` : 'No paid disciplines active yet.'}
-              </div>
+              ${renderAccountSummary()}
               <div role="note" class="rounded-xl border border-slate-700 bg-slate-950 p-4 text-sm text-slate-300">
                 Paid unlocks are linked to your account. Workout and progress logs are still stored on this device.
               </div>
