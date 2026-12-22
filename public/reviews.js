@@ -26,9 +26,9 @@
   }
 
   function statusLine(r) {
-    if (r.status === 'approved') return '<span class="rounded-full bg-emerald-400/15 px-2.5 py-1 text-xs font-semibold text-emerald-300">Live on getsportlab.com</span>';
-    if (r.status === 'hidden') return '<span class="rounded-full bg-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-300">Not shown on the website</span>';
-    return '<span class="rounded-full bg-amber-400/15 px-2.5 py-1 text-xs font-semibold text-amber-200">Waiting for approval</span>';
+    if (r.status === 'approved') return '<span class="rounded-full bg-emerald-400/15 px-2.5 py-1 text-xs font-semibold text-emerald-300">Published</span>';
+    if (r.status === 'hidden') return '<span class="rounded-full bg-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-300">Not published</span>';
+    return '<span class="rounded-full bg-cyan-400/15 px-2.5 py-1 text-xs font-semibold text-cyan-200">Sent</span>';
   }
 
   function renderCard(signedIn, accountName) {
@@ -82,7 +82,6 @@
           <button type="submit" ${mine.busy ? 'disabled' : ''} class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 disabled:opacity-60">${mine.busy ? 'Sending…' : 'Send review'}</button>
           ${r ? '<button type="button" id="review-cancel" class="text-sm text-slate-400 hover:text-white">Cancel</button>' : ''}
         </div>
-        <p class="text-xs text-slate-500">Reviews are checked before they appear on the website. Editing sends it for checking again.</p>
       </form>
     </section>`;
   }
@@ -132,7 +131,7 @@
         if (!res.ok) throw new Error(data.error || 'Could not send your review.');
         mine.loaded = false; mine.editing = false;
         await loadMine(() => {});
-        mine.message = 'Thank you! Your review will appear on the website once it is checked.';
+        mine.message = 'Thank you for your review!';
       } catch (err) {
         mine.message = err instanceof Error ? err.message : 'Could not send your review.';
         mine.busy = false; rerender();
