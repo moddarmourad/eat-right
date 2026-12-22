@@ -4,6 +4,8 @@
  * and returns only the fields the page needs. Results are cached on the CDN.
  */
 
+import { usdaSearchRequest } from "@/lib/server/foods";
+
 interface UsdaNutrient {
   nutrientId?: number;
   nutrientNumber?: string;
@@ -35,16 +37,11 @@ export async function GET(request: Request) {
   const key = process.env.USDA_API_KEY;
   if (!key) return Response.json({ error: "USDA search is not configured." }, { status: 503 });
 
-  const params = new URLSearchParams({
-    query,
-    pageSize: "10",
-    dataType: "Foundation,SR Legacy,Survey (FNDDS)",
-  });
   try {
-    const response = await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?${params}`, {
-      headers: { "X-Api-Key": key, Accept: "application/json" },
-      signal: AbortSignal.timeout(10_000),
-      cache: "no-store",
+    const response = await usdaSearchRequest(key, {
+      query,
+      pageSize: 10,
+      dataType: ["Foundation", "SR Legacy", "Survey (FNDDS)"],
     });
     if (!response.ok) {
       console.error(`USDA diary search failed with status ${response.status}.`);

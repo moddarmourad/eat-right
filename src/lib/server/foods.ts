@@ -146,18 +146,30 @@ function usdaToFood(item: UsdaFood): Food | null {
   };
 }
 
+/**
+ * USDA food search as a JSON POST. The GET form rejected the "Survey (FNDDS)" data type
+ * filter with 400 once it was URL-encoded, which silently emptied every USDA result.
+ */
+export function usdaSearchRequest(
+  key: string,
+  body: { query: string; pageSize: number; dataType: string[] }
+): Promise<Response> {
+  return fetch("https://api.nal.usda.gov/fdc/v1/foods/search", {
+    method: "POST",
+    headers: { "X-Api-Key": key, Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+  });
+}
+
 async function searchUsda(query: string): Promise<Food[]> {
   const key = process.env.USDA_API_KEY;
   if (!key) return [];
-  const params = new URLSearchParams({
+  const response = await usdaSearchRequest(key, {
     query,
-    pageSize: "25",
-    dataType: "Foundation,SR Legacy,Survey (FNDDS)",
-  });
-  const response = await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?${params}`, {
-    headers: { "X-Api-Key": key, Accept: "application/json" },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    cache: "no-store",
+    pageSize: 25,
+    dataType: ["Foundation", "SR Legacy", "Survey (FNDDS)"],
   });
   if (!response.ok) {
     console.error(`USDA food search failed with status ${response.status}.`);
@@ -277,12 +289,7 @@ async function offProduct(code: string): Promise<Food | null> {
 async function usdaBranded(variants: string[]): Promise<Food | null> {
   const key = process.env.USDA_API_KEY;
   if (!key) return null;
-  const params = new URLSearchParams({ query: variants[0], dataType: "Branded", pageSize: "10" });
-  const response = await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?${params}`, {
-    headers: { "X-Api-Key": key, Accept: "application/json" },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    cache: "no-store",
-  });
+  const response = await usdaSearchRequest(key, { query: variants[0], dataType: ["Branded"], pageSize: 10 });
   if (!response.ok) return null;
   const data = (await response.json()) as { foods?: UsdaFood[] };
   const wanted = new Set(variants.map((v) => v.replace(/^0+/, "")));
