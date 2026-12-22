@@ -631,7 +631,7 @@
           const body = await res.json().catch(() => ({}));
           if (res.status === 401) { show('login'); return; }
           if (!res.ok) throw new Error(body.error);
-          toast({ approve: 'Approved. It shows on the website within 5 minutes.', hide: 'Hidden from the website.', delete: 'Review deleted.' }[action]);
+          toast({ approve: 'Approved. It shows on the website within a minute.', hide: 'Hidden from the website.', delete: 'Review deleted.' }[action]);
           await loadReviews();
         } catch (e) { toast((e && e.message) || 'Could not update the review.'); btn.disabled = false; }
       }

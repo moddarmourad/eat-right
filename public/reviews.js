@@ -150,7 +150,7 @@
     const box = document.getElementById('member-reviews');
     if (!box) return;
     try {
-      const res = await fetch('/api/reviews');
+      const res = await fetch('/api/reviews', { cache: 'no-cache' });
       if (!res.ok) return;
       const data = await res.json();
       if (!data.count) {

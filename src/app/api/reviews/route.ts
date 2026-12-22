@@ -26,7 +26,10 @@ export async function GET(request: Request) {
     const average = reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0;
     return Response.json(
       { reviews, count: reviews.length, average: Math.round(average * 10) / 10 },
-      { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } }
+      {
+        // Browsers always ask again; Vercel's edge keeps a copy for 30 seconds so approvals show quickly.
+        headers: { "Cache-Control": "no-cache", "CDN-Cache-Control": "public, s-maxage=30, stale-while-revalidate=30" },
+      }
     );
   } catch (error) {
     console.error("Could not load reviews.", error);
