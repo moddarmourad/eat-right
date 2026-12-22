@@ -25,6 +25,9 @@ const nextConfig: NextConfig = {
       { source: "/guides/:slug.html", destination: "/:slug", permanent: true },
       // The Arabic page was removed; send old links home.
       { source: "/ar", destination: "/", permanent: true },
+      // Short link to share with members: opens the review form in Profile.
+      { source: "/review", destination: "/?tab=profile#review", permanent: false },
+      { source: "/reviews", destination: "/?tab=profile#review", permanent: false },
     ];
   },
   async headers() {

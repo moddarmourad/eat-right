@@ -1,7 +1,7 @@
 /* Sportlab member reviews.
  * Members write one review from their Profile. It stays private until the admin approves it,
  * then it appears in the "What members say" section on the home page.
- * Only real, approved reviews are ever shown: the section stays hidden while there are none. */
+ * Only real, approved reviews are ever shown: until there are some, the section invites members to write one. */
 (function () {
   const SPORTS = ['Weightlifting', 'HIIT', 'Muay Thai', 'BJJ', 'MMA', 'Wrestling', 'Boxing', 'CrossFit', 'Hyrox'];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -90,6 +90,11 @@
   function bind(rerender, signedIn) {
     if (!signedIn) { mine = { loaded: false, loading: false, review: null, draftRating: 0, message: '', busy: false, editing: false }; return; }
     if (!mine.loaded) { void loadMine(rerender); return; }
+    // Arrived from getsportlab.com/review: scroll to the form once.
+    if (location.hash === '#review') {
+      const card = document.getElementById('review-card');
+      if (card) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }
+    }
     const keepText = () => { const t = document.getElementById('review-text'); return t ? t.value : null; };
     document.querySelectorAll('[data-review-star]').forEach(b => {
       b.onclick = () => {
@@ -140,6 +145,7 @@
   }
 
   /* ---------- Public section on the home page ---------- */
+  /* Visible from the start; shows an invitation until the first review is approved. */
   async function mountPublic() {
     const box = document.getElementById('member-reviews');
     if (!box) return;
@@ -147,7 +153,21 @@
       const res = await fetch('/api/reviews');
       if (!res.ok) return;
       const data = await res.json();
-      if (!data.count) return; // no real reviews yet: keep the section hidden
+      if (!data.count) {
+        // No reviews yet: invite members to write the first one. Never show made-up reviews.
+        box.querySelector('[data-reviews-summary]').textContent = 'No reviews yet. Members can be the first to share how their training is going.';
+        box.querySelector('[data-reviews-list]').innerHTML = `
+          <div class="sm:col-span-2 lg:col-span-3 w-full rounded-2xl border border-dashed border-slate-700 bg-slate-900/60 p-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
+            <div>
+              <p class="flex gap-0.5">${stars(0)}</p>
+              <p class="mt-2 text-[15px] text-slate-200">Train with Sportlab? Tell other athletes what you think.</p>
+              <p class="mt-1 text-sm text-slate-400" dir="rtl" lang="ar">تتمرن مع Sportlab؟ شاركنا رأيك.</p>
+            </div>
+            <a href="/?tab=profile" class="shrink-0 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 text-center">Write a review</a>
+          </div>`;
+        box.hidden = false;
+        return;
+      }
       box.querySelector('[data-reviews-summary]').innerHTML =
         `${stars(Math.round(data.average))}<span><b class="text-white">${esc(data.average.toFixed(1))}</b> from ${esc(data.count)} member review${data.count === 1 ? '' : 's'}</span>`;
       box.querySelector('[data-reviews-list]').innerHTML = data.reviews.slice(0, 30).map(r => `
