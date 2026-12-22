@@ -157,13 +157,12 @@
         // No reviews yet: invite members to write the first one. Never show made-up reviews.
         box.querySelector('[data-reviews-summary]').textContent = 'No reviews yet. Members can be the first to share how their training is going.';
         box.querySelector('[data-reviews-list]').innerHTML = `
-          <div class="sm:col-span-2 lg:col-span-3 w-full rounded-2xl border border-dashed border-slate-700 bg-slate-900/60 p-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
+          <div class="sm:col-span-2 lg:col-span-3 w-full rounded-2xl border border-dashed border-slate-700 bg-slate-900/60 p-6 ">
             <div>
               <p class="flex gap-0.5">${stars(0)}</p>
               <p class="mt-2 text-[15px] text-slate-200">Train with Sportlab? Tell other athletes what you think.</p>
-              <p class="mt-1 text-sm text-slate-400" dir="rtl" lang="ar">تتمرن مع Sportlab؟ شاركنا رأيك.</p>
+              <p class="mt-1 w-fit text-sm text-slate-400" dir="rtl" lang="ar">تتمرن مع Sportlab؟ شاركنا رأيك.</p>
             </div>
-            <a href="/?tab=profile" class="shrink-0 rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 text-center">Write a review</a>
           </div>`;
         box.hidden = false;
         return;
