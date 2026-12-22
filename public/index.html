@@ -931,6 +931,14 @@
       state.workouts = state.workouts.filter(workout => workoutDisciplines.includes(workout.sport));
       // A notification can open a tab directly (?tab=plan).
       const tabParam = new URLSearchParams(location.search).get('tab');
+      // Use ?tab= once, then drop it from the address bar, so a refresh stays on the tab you are on.
+      if (tabParam) {
+        try {
+          const cleanUrl = new URL(location.href);
+          cleanUrl.searchParams.delete('tab');
+          history.replaceState(history.state, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+        } catch (error) { /* old browser: keep the URL */ }
+      }
       // A refresh stays on the tab you were on; a new visit opens on Train.
       let lastTab = '';
       try { lastTab = sessionStorage.getItem('sl_tab') || ''; } catch { /* private mode */ }
