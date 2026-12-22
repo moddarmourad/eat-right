@@ -721,6 +721,14 @@
     <!-- About Sportlab: plain HTML so search engines read it without running scripts. -->
     <footer id="about-sportlab" class="border-t border-slate-800 mt-8">
       <div class="max-w-5xl mx-auto px-4 sm:px-6 py-10 text-sm text-slate-400 leading-relaxed">
+        <!-- Real member reviews, approved in the admin panel. Hidden until there is at least one. -->
+        <section id="member-reviews" class="mb-12" aria-labelledby="member-reviews-title" hidden>
+          <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Reviews</p>
+          <h2 id="member-reviews-title" class="font-display text-2xl font-bold text-white mt-1">What members say</h2>
+          <p class="mt-2 flex flex-wrap items-center gap-2 text-slate-400" data-reviews-summary></p>
+          <div class="mt-5 -mx-4 px-4 flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible" data-reviews-list></div>
+          <p class="mt-4 text-xs text-slate-500">Written by Sportlab members. Have an account? Leave yours in Profile.</p>
+        </section>
         <h2 class="font-display text-2xl font-bold text-white">Sportlab: fight training, nutrition and progress in one app</h2>
         <p class="mt-3 max-w-3xl">Sportlab builds fresh workouts for your discipline, level, time and equipment, at home or in the gym, then coaches you through every round. Made in the UAE for people who box, kick, grapple and lift.</p>
         <div class="mt-6 grid gap-6 sm:grid-cols-2">
@@ -755,6 +763,7 @@
   <script src="/friends.js"></script>
   <script src="/planner.js"></script>
   <script src="/coach.js"></script>
+  <script src="/reviews.js"></script>
   <script>
     (function () {
       const STORAGE_KEY = 'sportlab_allinone_v2';
@@ -1784,6 +1793,7 @@
               <p class="text-xs text-slate-400">If email confirmation is enabled, verify your address before signing in. Workout and progress logs remain on this device.</p>
             `}
           </section>
+          ${window.SportlabReviews.renderCard(!!accountSession, accountSession && accountSession.name)}
           ${window.SportlabWellness.renderReminders(diaryCtx)}
           ${renderLaunchSound()}
           </div>
@@ -1988,6 +1998,7 @@
         if (logoutButton) logoutButton.onclick = () => { void signOut(); };
         const deleteButton = document.getElementById('btn-account-delete');
         if (deleteButton) deleteButton.onclick = () => openDeleteAccount();
+        if (state.activeTab === 'profile') window.SportlabReviews.bind(() => render(), !!accountSession);
         void mountGoogleButton();
         document.querySelectorAll('[data-gear]').forEach(button => {
           button.onclick = () => {
@@ -2488,6 +2499,7 @@
           track('app_open');
         }
       } catch (error) { /* storage blocked */ }
+      try { window.SportlabReviews.mountPublic(); } catch (error) { /* reviews are optional */ }
       // Anonymous visitor counts for the admin panel. Nothing that identifies the person is sent.
       try {
         const now = new Date();

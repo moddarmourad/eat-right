@@ -104,6 +104,16 @@
     .pill.completed { background: var(--good-soft); color: var(--good); }
     .pill.pending { background: var(--warn-soft); color: var(--warn); }
     .pill.failed, .pill.canceled { background: var(--bad-soft); color: var(--bad); }
+    .pill.approved { background: var(--good-soft); color: var(--good); }
+    .pill.hidden { background: var(--line); color: var(--muted); }
+    .review { padding: 14px 16px; border-bottom: 1px solid var(--line-soft); display: grid; gap: 8px; }
+    .review:last-child { border-bottom: 0; }
+    .review .top-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .review .stars { color: #facc15; letter-spacing: 2px; font-size: 15px; }
+    .review .stars .off { color: var(--line); }
+    .review p.text { margin: 0; font-size: 15px; line-height: 1.55; white-space: pre-line; }
+    .review .meta { color: var(--faint); font-size: 12px; }
+    .review .acts { display: flex; flex-wrap: wrap; gap: 8px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip { border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
     .chip[aria-pressed=true] { border-color: var(--brand); background: var(--brand-soft); color: #a5f3fc; }
@@ -207,6 +217,7 @@
           <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
           <button role="tab" data-tab="clients" aria-selected="false">Clients<span class="count" id="count-clients"></span></button>
           <button role="tab" data-tab="payments" aria-selected="false">Payments<span class="count" id="count-payments"></span></button>
+          <button role="tab" data-tab="reviews" aria-selected="false">Reviews<span class="count" id="count-reviews"></span></button>
           <button role="tab" data-tab="usage" aria-selected="false">App usage</button>
         </nav>
       </div>
@@ -261,6 +272,13 @@
         <div class="chips" id="pay-filters" role="group" aria-label="Filter payments" style="margin-bottom:14px"></div>
         <div class="list payments" id="payment-list"></div>
         <p class="hint" id="ziina-status" style="margin-top:12px"></p>
+      </section>
+
+      <!-- REVIEWS -->
+      <section data-page="reviews" hidden>
+        <div class="page-head"><h1>Reviews</h1><p>Reviews written by members in the app. Nothing appears on getsportlab.com until you approve it. Editing a review sends it back here.</p></div>
+        <div class="chips" id="review-filters" role="group" aria-label="Filter reviews" style="margin-bottom:14px"></div>
+        <div class="list" id="review-list"><p class="empty">Loading…</p></div>
       </section>
 
       <!-- USAGE -->
@@ -414,6 +432,7 @@
         if (page === 'clients') renderClients();
         if (page === 'payments') renderPayments();
         if (page === 'usage') renderUsage();
+        if (page === 'reviews' || reviews === null) loadReviews();
         if (openClientId) openClient(openClientId);
       }
 
@@ -567,6 +586,54 @@
         el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = text;
         document.body.appendChild(el);
         setTimeout(() => el.remove(), 3500);
+      }
+
+      /* ---------- Reviews ---------- */
+      let reviews = null, reviewFilter = 'pending';
+      const REVIEW_FILTERS = [['pending', 'Waiting'], ['approved', 'Live'], ['hidden', 'Hidden'], ['all', 'All']];
+      async function loadReviews() {
+        try {
+          const res = await fetch('/api/admin/reviews', { cache: 'no-store' });
+          if (res.status === 401) { show('login'); return; }
+          const body = await res.json();
+          if (!res.ok) throw new Error(body.error);
+          reviews = body.reviews;
+        } catch { reviews = reviews || []; toast('Could not load reviews.'); }
+        const waiting = reviews.filter(r => r.status === 'pending').length;
+        $('count-reviews').textContent = waiting ? fmt(waiting) : '';
+        if (page === 'reviews') renderReviews();
+      }
+      function renderReviews() {
+        const counts = { all: reviews.length };
+        reviews.forEach(r => { counts[r.status] = (counts[r.status] || 0) + 1; });
+        $('review-filters').innerHTML = REVIEW_FILTERS.map(([k, label]) => `<button class="chip" type="button" aria-pressed="${k === reviewFilter}" data-rf="${k}">${esc(label)} ${fmt(counts[k] || 0)}</button>`).join('');
+        $('review-filters').querySelectorAll('[data-rf]').forEach(b => { b.onclick = () => { reviewFilter = b.getAttribute('data-rf'); renderReviews(); }; });
+        const list = reviews.filter(r => reviewFilter === 'all' || r.status === reviewFilter);
+        const pillLabel = { pending: '… Waiting', approved: '✓ Live', hidden: 'Hidden' };
+        $('review-list').innerHTML = list.length ? list.map(r => `
+          <div class="review">
+            <div class="top-line"><span class="stars" aria-label="${r.rating} out of 5">${'★'.repeat(r.rating)}<span class="off">${'★'.repeat(5 - r.rating)}</span></span><span class="pill ${esc(r.status)}">${esc(pillLabel[r.status] || r.status)}</span></div>
+            <p class="text" dir="auto">${esc(r.text)}</p>
+            <div class="meta">${esc(r.name)}${r.sport ? ` · ${esc(r.sport)}` : ''} · ${esc(r.email || 'unknown account')} · ${esc(ago(r.updatedAt))}</div>
+            <div class="acts">
+              ${r.status !== 'approved' ? `<button class="btn btn-primary" type="button" data-ra="approve" data-id="${esc(r.id)}">Approve</button>` : ''}
+              ${r.status !== 'hidden' ? `<button class="btn btn-ghost" type="button" data-ra="hide" data-id="${esc(r.id)}">${r.status === 'approved' ? 'Take down' : 'Keep off site'}</button>` : ''}
+              <button class="btn btn-danger" type="button" data-ra="delete" data-id="${esc(r.id)}">Delete</button>
+            </div>
+          </div>`).join('') : `<p class="empty">${reviewFilter === 'pending' ? 'No reviews waiting. New ones from members appear here.' : 'No reviews here yet.'}</p>`;
+        $('review-list').querySelectorAll('[data-ra]').forEach(b => { b.onclick = () => reviewAction(b.getAttribute('data-id'), b.getAttribute('data-ra'), b); });
+      }
+      async function reviewAction(id, action, btn) {
+        if (action === 'delete' && !confirm('Delete this review for good?')) return;
+        btn.disabled = true;
+        try {
+          const res = await fetch('/api/admin/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, action }) });
+          const body = await res.json().catch(() => ({}));
+          if (res.status === 401) { show('login'); return; }
+          if (!res.ok) throw new Error(body.error);
+          toast({ approve: 'Approved. It shows on the website within 5 minutes.', hide: 'Hidden from the website.', delete: 'Review deleted.' }[action]);
+          await loadReviews();
+        } catch (e) { toast((e && e.message) || 'Could not update the review.'); btn.disabled = false; }
       }
 
       /* ---------- Payments ---------- */

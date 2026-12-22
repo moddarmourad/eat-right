@@ -4,7 +4,7 @@
  * - Static files (scripts, icons, styles, fonts): serve cached copy, refresh in the background.
  * - Account, payment and other /api/ calls are never cached.
  */
-const VERSION = 'sportlab-v47';
+const VERSION = 'sportlab-v48';
 const APP_SHELL = [
   '/',
   '/workout-generator.js',
@@ -14,6 +14,7 @@ const APP_SHELL = [
   '/friends.js',
   '/planner.js',
   '/coach.js',
+  '/reviews.js',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

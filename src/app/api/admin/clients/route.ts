@@ -31,6 +31,7 @@ export async function DELETE(request: Request) {
       del(`sportlab_daily_scores?user_id=eq.${id}`),
       del(`sportlab_profiles?user_id=eq.${id}`),
       del(`sportlab_plans?user_id=eq.${id}`),
+      del(`sportlab_reviews?user_id=eq.${id}`),
     ]);
     await del(`sportlab_accounts?user_id=eq.${id}`);
     return Response.json({ ok: true }, { headers: noStore });
