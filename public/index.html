@@ -758,6 +758,8 @@
   <script>
     (function () {
       const STORAGE_KEY = 'sportlab_allinone_v2';
+      // Checked before the app saves anything, so people who used Sportlab before don't count as new visitors.
+      const returningVisitor = (() => { try { return !!(localStorage.getItem(STORAGE_KEY) || localStorage.getItem('sl_seen')); } catch (error) { return true; } })();
 
       const defaultState = {
         activeTab: 'workouts',
@@ -2485,6 +2487,18 @@
           sessionStorage.setItem('sportlab_open_tracked', '1');
           track('app_open');
         }
+      } catch (error) { /* storage blocked */ }
+      // Anonymous visitor counts for the admin panel. Nothing that identifies the person is sent.
+      try {
+        const now = new Date();
+        const dayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+        if (!returningVisitor) track('new_visitor');
+        localStorage.setItem('sl_seen', '1');
+        if (localStorage.getItem('sl_visit_day') !== dayKey) {
+          localStorage.setItem('sl_visit_day', dayKey);
+          track('site_visit');
+        }
+        track('page_view');
       } catch (error) { /* storage blocked */ }
       try {
         const authParams = new URLSearchParams(window.location.search);

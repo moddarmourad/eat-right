@@ -81,6 +81,7 @@
     /* KPIs */
     .kpis { display: grid; gap: 12px; grid-template-columns: repeat(2, 1fr); }
     @media (min-width: 900px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+    @media (min-width: 1100px) { .kpis.five { grid-template-columns: repeat(5, 1fr); } }
     .kpi { padding: 16px 18px; }
     .kpi .label { color: var(--muted); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
     .kpi .value { font-size: 30px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 4px; line-height: 1.15; }
@@ -217,7 +218,7 @@
       <!-- OVERVIEW -->
       <section data-page="overview" class="stack">
         <div class="page-head"><h1 id="greeting">Overview</h1><p id="summary-line"></p></div>
-        <div class="kpis" id="kpis"></div>
+        <div class="kpis five" id="kpis"></div>
         <div class="card">
           <div class="section-title"><h2>Needs your attention</h2></div>
           <div id="todo"></div>
@@ -231,6 +232,10 @@
             <div class="section-title"><h2>Latest payments</h2><button class="link" data-go="payments">See all</button></div>
             <div id="recent-payments"></div>
           </div>
+        </div>
+        <div class="card">
+          <div class="section-title"><div><h2>Website visitors per day</h2><p class="hint" id="visitors-hint">Last 30 days · each person counted once a day</p></div></div>
+          <div class="chart" id="chart-visitors"></div>
         </div>
         <div class="card">
           <div class="section-title"><div><h2>New clients per day</h2><p class="hint">Last 30 days</p></div></div>
@@ -321,6 +326,11 @@
       }
 
       const EVENTS = {
+        site_visit: ['Website visitors', 'People who visited, counted once a day'],
+        new_visitor: ['New visitors', 'First visit ever on this device'],
+        page_view: ['Page views', 'Every page opened on getsportlab.com'],
+        view_food_diary: ['Food diary page visits', 'Opens of getsportlab.com/food-diary'],
+        view_guide: ['Guide page visits', 'Boxing, Muay Thai, MMA, round timer and calorie guides'],
         app_open: ['App opened', 'Each time someone opens Sportlab'],
         workout_generated: ['Workouts built', 'Workouts made with the builder'],
         session_started: ['Guided sessions started', 'Round timer with the bell'],
@@ -421,6 +431,7 @@
           kpi('Clients', fmt(s.accounts), `${fmt(s.newAccounts7d)} joined this week`, '👥'),
           kpi('Paying members', fmt(s.payingMembers), 'With an active membership now', '⭐'),
           kpi('Revenue this week', aed(s.revenueAed7d), `${aed(s.revenueAed)} all time`, '💰'),
+          kpi('Visitors today', fmt(s.visitorsToday), `${fmt(s.newVisitorsToday)} new · ${fmt(s.pageViewsToday)} page views`, '🌍'),
           kpi('App opens today', fmt(s.appOpensToday), `${fmt(s.activeAccounts7d)} clients active this week`, '📱')
         ].join('');
 
@@ -444,6 +455,10 @@
         bindClientRows($('recent-clients'));
 
         const days = lastDays(30);
+        barChart($('chart-visitors'), days.map(day => ({ day, value: (data.usageByDay[day] || {}).site_visit || 0 })), 'Visitors');
+        $('visitors-hint').textContent = s.visitorsCountedSince
+          ? `Last 30 days · each person counted once a day · ${fmt(s.visits7d)} visits and ${fmt(s.newVisitors7d)} new visitors this week · counting since ${dayLabel(s.visitorsCountedSince)}`
+          : 'Visitor counting has just started. Numbers appear after the first visit.';
         barChart($('chart-signups'), days.map(day => ({ day, value: data.signupsByDay[day] || 0 })), 'New clients');
       }
 

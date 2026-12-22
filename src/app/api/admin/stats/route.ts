@@ -82,6 +82,10 @@ export async function GET(request: Request) {
       if (e.event === "app_open") platformTotals[e.platform] = (platformTotals[e.platform] ?? 0) + e.total;
     }
 
+    const countEvent = (event: string, from: string) =>
+      events.filter((e) => e.event === event && e.day >= from).reduce((sum, e) => sum + e.total, 0);
+    const visitDays = events.filter((e) => e.event === "site_visit").map((e) => e.day).sort();
+
     return Response.json(
       {
         generatedAt: new Date().toISOString(),
@@ -95,6 +99,13 @@ export async function GET(request: Request) {
           pendingPurchases: purchases.filter((p) => p.status === "pending").length,
           failedPurchases: purchases.filter((p) => p.status === "failed" || p.status === "canceled").length,
           appOpensToday: events.filter((e) => e.day === today && e.event === "app_open").reduce((s, e) => s + e.total, 0),
+          visitorsToday: countEvent("site_visit", today),
+          visits7d: countEvent("site_visit", weekAgo),
+          newVisitorsToday: countEvent("new_visitor", today),
+          newVisitors7d: countEvent("new_visitor", weekAgo),
+          pageViewsToday: countEvent("page_view", today),
+          pageViews7d: countEvent("page_view", weekAgo),
+          visitorsCountedSince: visitDays[0] ?? null,
           payingMembers: unlocksByUser.size,
           expiringSoon: entitlements.filter((e) => e.expires_at && Date.parse(e.expires_at) > now && Date.parse(e.expires_at) - now <= week).length,
           missingPhone: accounts.filter((a) => !a.phone).length,

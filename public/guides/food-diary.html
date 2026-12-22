@@ -873,5 +873,19 @@
   render();
 })();
 </script>
+<script>
+/* Anonymous visitor counts for Sportlab's admin panel. Nothing that identifies you is sent. */
+(function () {
+  try {
+    var ls = localStorage, d = new Date(), day = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    var send = function (e) { fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event: e, platform: 'web' }), keepalive: true }).catch(function () {}); };
+    if (!(ls.getItem('sl_seen') || ls.getItem('sportlab_allinone_v2') || ls.getItem('foodDiary.v1'))) send('new_visitor');
+    ls.setItem('sl_seen', '1');
+    if (ls.getItem('sl_visit_day') !== day) { ls.setItem('sl_visit_day', day); send('site_visit'); }
+    send('page_view');
+    send('view_food_diary');
+  } catch (e) { /* storage blocked */ }
+})();
+</script>
 </body>
 </html>

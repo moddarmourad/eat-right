@@ -18,6 +18,12 @@ export const trackedEvents = [
   "meal_scanned",
   "coach_message",
   "coach_action",
+  // Website visitors (anonymous, counted in the browser: no IP or id is stored).
+  "site_visit",
+  "new_visitor",
+  "page_view",
+  "view_guide",
+  "view_food_diary",
 ] as const;
 
 export type TrackedEvent = (typeof trackedEvents)[number];
