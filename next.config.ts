@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
-const GUIDE_PAGES = ["boxing-workouts", "muay-thai-workouts", "mma-workouts", "round-timer", "calorie-tracker-uae"];
+const GUIDE_PAGES = ["boxing-workouts", "muay-thai-workouts", "mma-workouts", "round-timer", "calorie-tracker-uae", "food-diary"];
 
 const nextConfig: NextConfig = {
   /* config options here */
