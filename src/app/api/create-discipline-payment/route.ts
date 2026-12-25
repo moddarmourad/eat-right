@@ -36,11 +36,11 @@ export async function POST(request: Request) {
     if (!user) {
       return Response.json({ error: "Sign in before starting checkout." }, { status: 401 });
     }
-    // Renewing is allowed in the last days of a month; earlier it would only stack up months.
+    // Renewing is allowed in the last days of a membership; earlier it would only stack up time.
     const current = (await getUserMemberships(user.id)).find((m) => m.discipline === body.discipline);
     if (current?.active && current.expiresAt && Date.parse(current.expiresAt) - Date.now() > RENEW_WINDOW_DAYS * 86400000) {
       return Response.json(
-        { error: `${body.discipline} is active until ${new Date(current.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dubai" })}. You can renew in the last ${RENEW_WINDOW_DAYS} days.` },
+        { error: `Your membership is active until ${new Date(current.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dubai" })}. You can renew in the last ${RENEW_WINDOW_DAYS} days.` },
         { status: 409 }
       );
     }
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         amount: MONTHLY_PRICE_FILS,
         currency_code: "AED",
-        message: `Sportlab — ${body.discipline} monthly access (30 days)`,
+        message: "Sportlab membership: every sport for 6 months",
         success_url: `${origin}/?payment=success`,
         cancel_url: `${origin}/?payment=cancel`,
       }),

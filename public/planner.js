@@ -256,7 +256,7 @@
       <section class="sl-card relative overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-6" aria-labelledby="plan-lock-title">
         <p class="text-xs font-semibold uppercase tracking-wider text-cyan-300">Members only</p>
         <h1 id="plan-lock-title" class="mt-1 font-display text-3xl font-bold text-white">Your day, planned for you</h1>
-        <p class="mt-2 text-sm text-slate-300">${ctx.inPlayApp ? 'Members get' : 'Unlock any discipline and Sportlab builds'} a daily schedule (walks, workouts, meals, sleep)${ctx.inPlayApp ? ' with reminders at the right time. Sign in with a member account to use it.' : ' and pings your phone at the right time.'}</p>
+        <p class="mt-2 text-sm text-slate-300">${ctx.inPlayApp ? 'Members get' : 'Become a member and Sportlab builds'} a daily schedule (walks, workouts, meals, sleep)${ctx.inPlayApp ? ' with reminders at the right time. Sign in with a member account to use it.' : ' and pings your phone at the right time.'}</p>
         <ul class="mt-5 space-y-2 opacity-60 blur-[1px] select-none" aria-hidden="true">
           ${sample.map(([t, type, title, dur]) => `
             <li class="flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-950 px-3 py-2.5">
@@ -267,7 +267,7 @@
               <span class="text-xs text-slate-500">${dur}</span>
             </li>`).join('')}
         </ul>
-        ${ctx.inPlayApp ? '' : '<button type="button" data-plan-unlock class="sl-cta mt-5 w-full rounded-2xl bg-cyan-400 px-5 py-4 text-base font-bold text-slate-950">🔓 Unlock my plan · AED 50 / month</button>'}
+        ${ctx.inPlayApp ? '' : '<button type="button" data-plan-unlock class="sl-cta mt-5 w-full rounded-2xl bg-cyan-400 px-5 py-4 text-base font-bold text-slate-950">🔓 Unlock my plan · AED 50 / 6 months</button>'}
         <p class="mt-2 text-center text-xs text-slate-500">Includes your discipline's workouts, the daily planner, the monthly workout calendar and reminders.</p>
       </section>`;
   }
@@ -327,7 +327,7 @@
     const up = nextUp(state, todayISO);
     const st = streak(state, todayISO);
     const water = Number(state.water && state.water[today]) || 0;
-    const kcal = (state.diary && state.diary[today] || []).reduce((t, e) => t + (Number(e.per100g && e.per100g.kcal) || 0) * (Number(e.grams) || 0) / 100, 0);
+    const lastKg = Array.isArray(state.weights) && state.weights.length ? Number(state.weights[state.weights.length - 1].kg) || 0 : 0;
     const monday = mondayOf(selected);
     const weekDays = Array.from({ length: 7 }, (_, i) => shift(monday, i));
     const list = eventsOn(state, selected);
@@ -460,7 +460,7 @@
         ${upCard}
         <div class="grid grid-cols-3 gap-2 text-center">
           <div class="rounded-2xl border border-slate-800 bg-slate-950 px-2 py-3"><span class="block font-display text-2xl font-bold text-white tabular-nums">${st}🔥</span><span class="text-[11px] text-slate-400">day streak</span></div>
-          <div class="rounded-2xl border border-slate-800 bg-slate-950 px-2 py-3"><span class="block font-display text-2xl font-bold text-white tabular-nums">${Math.round(kcal).toLocaleString()}</span><span class="text-[11px] text-slate-400">kcal eaten</span></div>
+          <div class="rounded-2xl border border-slate-800 bg-slate-950 px-2 py-3"><span class="block font-display text-2xl font-bold text-white tabular-nums">${lastKg ? `${Number(lastKg.toFixed(1))}` : '–'}</span><span class="text-[11px] text-slate-400">${lastKg ? 'kg' : 'log weight'}</span></div>
           <div class="rounded-2xl border border-slate-800 bg-slate-950 px-2 py-3"><span class="block font-display text-2xl font-bold text-white tabular-nums">${Number((water / 1000).toFixed(1))}L</span><span class="text-[11px] text-slate-400">water</span></div>
         </div>
         ${pushOn ? `

@@ -124,9 +124,9 @@ export function sendWelcomeEmail(user: { id?: string; email?: string; name?: str
     paragraphs: [
       "Your account is ready. Here is the fastest way to get going:",
       "1. Open Train, pick your sport, level and minutes, then tap Start. The round timer and bell guide you through the session.",
-      "2. Log your meals in Food (search, scan a barcode or quick add) to hit your protein and calories.",
-      "3. Log your weight in Progress once a day and keep your streak alive.",
-      "Boxing, Muay Thai, BJJ, MMA, Wrestling, CrossFit and Hyrox programs unlock for AED 50 per month each.",
+      "2. Work out your daily calories and protein in Calories.",
+      "3. Log your weight in Progress to watch your progress over time.",
+      "A membership is AED 50 for 6 months: every sport (Boxing, Muay Thai, BJJ, MMA, Wrestling, CrossFit and Hyrox) plus a new training plan each month.",
     ],
     button: { label: "Start your first workout", url: SITE },
   });
@@ -139,33 +139,20 @@ export function sendMembershipConfirmedEmail(input: {
   name?: string | null;
   discipline: string;
   expiresAt: string;
-  /** The member's first payment, which unlocks every sport for 30 days. */
+  /** Every payment unlocks every sport; kept for older callers. */
   allAccess?: boolean;
 }): Promise<boolean> {
   const hi = firstName(input.name);
-  if (input.allAccess) {
-    return sendOnce(`paid:${input.purchaseId}`, "membership_confirmed", input.userId, {
-      to: input.email,
-      subject: "Every sport unlocked ✅",
-      heading: `Welcome to Sportlab${hi ? `, ${hi}` : ""}`,
-      paragraphs: [
-        `Thanks for your payment of AED 50. As your first month, every sport is unlocked until ${formatDate(input.expiresAt)}: Boxing, Muay Thai, MMA, BJJ, Wrestling, CrossFit and Hyrox, plus the meal generator.`,
-        "Open Train, pick any sport, your level and minutes, and start your first session.",
-        "Nothing renews automatically. After this month, each sport is AED 50 for 30 days, and we will email you a few days before it ends.",
-      ],
-      button: { label: "Start training", url: SITE },
-    });
-  }
   return sendOnce(`paid:${input.purchaseId}`, "membership_confirmed", input.userId, {
     to: input.email,
-    subject: `${input.discipline} unlocked ✅`,
-    heading: `${input.discipline} is unlocked${hi ? `, ${hi}` : ""}`,
+    subject: "Your Sportlab membership is active ✅",
+    heading: `Welcome to Sportlab${hi ? `, ${hi}` : ""}`,
     paragraphs: [
-      `Thanks for your payment of AED 50. Your ${input.discipline} membership is active until ${formatDate(input.expiresAt)}.`,
-      "Open Train, pick your level and minutes, and start your first session.",
-      "Memberships do not renew automatically. We will email you a few days before it ends.",
+      `Thanks for your payment of AED 50. Every sport is unlocked until ${formatDate(input.expiresAt)}: Boxing, Muay Thai, MMA, BJJ, Wrestling, CrossFit and Hyrox.`,
+      "Open Plan to see your training schedule for this month. A new one is made for you at the start of every month.",
+      "Nothing renews automatically. We will email you a few days before your 6 months end.",
     ],
-    button: { label: `Train ${input.discipline}`, url: SITE },
+    button: { label: "Start training", url: SITE },
   });
 }
 
@@ -175,7 +162,7 @@ export function sendRenewalReminderEmail(input: {
   name?: string | null;
   discipline: string;
   expiresAt: string;
-  /** Several sports end together: the first month, which unlocked every sport. One email covers them all. */
+  /** Several sports end together (a membership unlocks every sport). One email covers them all. */
   allAccess?: boolean;
 }): Promise<boolean> {
   const hi = firstName(input.name);
@@ -183,14 +170,14 @@ export function sendRenewalReminderEmail(input: {
   if (input.allAccess) {
     return sendOnce(`renew:${input.userId}:all:${input.expiresAt.slice(0, 10)}`, "renewal_reminder", input.userId, {
       to: input.email,
-      subject: `Your first month ends in ${days} day${days === 1 ? "" : "s"}`,
-      heading: `${hi ? `${hi}, your` : "Your"} first month ends ${formatDate(input.expiresAt)}`,
+      subject: `Your membership ends in ${days} day${days === 1 ? "" : "s"}`,
+      heading: `${hi ? `${hi}, your` : "Your"} membership ends ${formatDate(input.expiresAt)}`,
       paragraphs: [
-        "Your first month unlocked every sport. To keep training after it ends, pick the sport you want and renew it: AED 50 for 30 days.",
-        "Renewing early adds the 30 days on top of the days you have left, so you lose nothing.",
-        "Open Sportlab, go to Train, pick your sport and tap Renew.",
+        "Keep every sport and your monthly training plan: renew for another 6 months for AED 50.",
+        "Renewing early adds the 6 months on top of the days you have left, so you lose nothing.",
+        "Open Sportlab, go to Train and tap Renew.",
       ],
-      button: { label: "Choose your sport", url: SITE },
+      button: { label: "Renew my membership", url: SITE },
     });
   }
   return sendOnce(
@@ -202,8 +189,8 @@ export function sendRenewalReminderEmail(input: {
       subject: `Your ${input.discipline} membership ends in ${days} day${days === 1 ? "" : "s"}`,
       heading: `${hi ? `${hi}, your` : "Your"} ${input.discipline} membership ends ${formatDate(input.expiresAt)}`,
       paragraphs: [
-        `Keep your ${input.discipline} workouts going: renew for another 30 days for AED 50.`,
-        "Renewing early adds the 30 days on top of the days you have left, so you lose nothing.",
+        "Renew for AED 50 to unlock every sport for another 6 months, with a new training plan each month.",
+        "Renewing early adds the 6 months on top of the days you have left, so you lose nothing.",
         "Open Sportlab, go to Train and tap Renew on your membership.",
       ],
       button: { label: `Renew ${input.discipline}`, url: SITE },

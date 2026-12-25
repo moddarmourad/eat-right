@@ -4,7 +4,7 @@ import { emailConfigured, sendRenewalReminderEmail, sendTestEmail } from "@/lib/
 import { supabaseAdminRequest } from "@/lib/server/supabase";
 
 /** Days before the end of a membership that the reminder goes out. */
-const REMIND_DAYS = 3;
+const REMIND_DAYS = 7;
 
 function authorised(request: Request): boolean {
   const secret = process.env.CRON_SECRET;

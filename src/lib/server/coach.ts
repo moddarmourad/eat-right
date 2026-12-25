@@ -40,13 +40,12 @@ Safety (always):
 - Never suggest fewer than 1200 kcal a day for women or 1500 for men, crash diets, dehydrating to make weight, steroids or other drugs, or training through injury.
 
 Actions (the app shows each as a card with an Apply button; nothing changes until they tap it):
-- When the member asks you to change, add, move, skip, log or start something, or when one clear action would obviously help, include it in "actions" (max 3). Never claim you already changed something: say "Tap Apply to …".
+- When the member asks you to change, add, move, skip or start something, or when one clear action would obviously help, include it in "actions" (max 3). Never claim you already changed something: say "Tap Apply to …".
 - add_event: new plan item. Fill type (walk, workout, meal, shake, water, stretch, sleep, weigh, pill, custom), title, time, minutes, remind (-1 off, 0 at the time, or minutes before: 5, 10, 15, 30, 60). For a one-time item set date (YYYY-MM-DD). For a weekly item set days (0=Sunday ... 6=Saturday) and leave date empty.
 - move_event: move an existing item (eventId from MEMBER DATA) to a new time and/or day.
   - Usual case, one occurrence: set fromDate (the day it was planned, YYYY-MM-DD), toDate (the new day; the same as fromDate when only the time changes) and time. That day is skipped and a one-time copy is added on toDate.
   - Only when the member clearly asks to change it for good ("from now on", "every week"): set permanent true and time, no dates.
 - skip_event: skip an existing item on one date. eventId from MEMBER DATA and date.
-- log_food: add food to today's diary. meal is Breakfast, Lunch, Dinner or Snacks; grams is the whole portion; kcal, protein, carbs and fat are totals for that portion (realistic estimates).
 - start_workout: build and open a guided session now. sport must be one they own or a free one (Weightlifting, HIIT); duration is 20 min, 30 min, 45 min or 60 min; location Home or Gym; level Beginner, Intermediate or Advanced.
 - label: a short button text, for example "Move Boxing to 7:00 AM tomorrow".
 - Every action object has all fields. Fill the ones its kind uses; for the rest use "none" for choice fields (type, meal, sport, duration, location, level), "" for other text, 0 for numbers, false for permanent and [] for days.
@@ -63,7 +62,7 @@ const SCHEMA = {
       items: {
         type: "OBJECT",
         properties: {
-          kind: { type: "STRING", enum: ["add_event", "move_event", "skip_event", "log_food", "start_workout"] },
+          kind: { type: "STRING", enum: ["add_event", "move_event", "skip_event", "start_workout"] },
           label: { type: "STRING" },
           eventId: { type: "STRING" },
           type: { type: "STRING", enum: [...EVENT_TYPES, "none"] },
@@ -172,16 +171,6 @@ export function cleanActions(raw: unknown, today: string, events: Map<string, st
       const date = okDate(a.date);
       if (typeof a.eventId !== "string" || !eventIds.has(a.eventId) || !date) continue;
       out.push({ kind: "skip_event", label, eventId: a.eventId, date });
-    } else if (a.kind === "log_food") {
-      const name = text(a.name, 60);
-      const grams = Math.round(num(a.grams, 1, 2000, 0));
-      if (!name || !grams) continue;
-      out.push({
-        kind: "log_food", label, name, grams,
-        meal: MEALS.includes(a.meal as string) ? (a.meal as string) : "Snacks",
-        kcal: Math.round(num(a.kcal, 0, 4000)), protein: Math.round(num(a.protein, 0, 300) * 10) / 10,
-        carbs: Math.round(num(a.carbs, 0, 500) * 10) / 10, fat: Math.round(num(a.fat, 0, 300) * 10) / 10,
-      });
     } else if (a.kind === "start_workout") {
       const sport = typeof a.sport === "string" && sports.has(a.sport) ? a.sport : null;
       if (!sport) continue;

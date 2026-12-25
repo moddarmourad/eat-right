@@ -13,12 +13,12 @@ export const paidDisciplines = [
 ] as const;
 
 /**
- * AED 50 (in fils) buys 30 days of one discipline. A member's very first payment unlocks every paid
- * discipline for those 30 days (done in the sportlab_grant_month database function).
+ * AED 50 (in fils) buys a 6-month membership that unlocks every paid discipline (done in the
+ * sportlab_grant_month database function).
  * Ziina has no subscriptions, so members renew by paying again.
  */
 export const MONTHLY_PRICE_FILS = 5000;
-export const RENEW_WINDOW_DAYS = 7;
+export const RENEW_WINDOW_DAYS = 14;
 
 export type PaidDiscipline = (typeof paidDisciplines)[number];
 
@@ -45,7 +45,7 @@ export interface Membership {
   active: boolean;
 }
 
-/** Every discipline the user has ever paid for, with whether its 30 days are still running. */
+/** Every discipline the user has ever paid for, with whether its membership is still running. */
 export async function getUserMemberships(userId: string): Promise<Membership[]> {
   const query = new URLSearchParams({
     select: "discipline,expires_at",
@@ -128,7 +128,7 @@ export async function setPurchaseStatus(
 }
 
 /**
- * Marks the purchase paid and adds 30 days of access, in one database step that runs once per
+ * Marks the purchase paid and adds 6 months of access to every sport, in one database step that runs once per
  * purchase: the Ziina webhook and the in-app check can both arrive without doubling the time.
  */
 export async function grantEntitlement(purchase: Purchase): Promise<void> {
@@ -149,7 +149,7 @@ async function sendPaymentEmail(purchase: Purchase, expiresAt: string): Promise<
     );
     const account = rows[0];
     if (!account?.email) return;
-    // The first payment's 30 days cover every discipline, all linked to this purchase.
+    // A payment covers every discipline, all linked to this purchase.
     const covered = await supabaseAdminRequest<{ discipline: string }[]>(
       `sportlab_discipline_entitlements?select=discipline&purchase_id=eq.${encodeURIComponent(purchase.id)}`
     );

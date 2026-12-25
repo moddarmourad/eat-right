@@ -1,4 +1,4 @@
-/* Sportlab Coach: a members-only AI coach chat. It reads the member's own plan, food diary and progress
+/* Sportlab Coach: a members-only AI coach chat. It reads the member's own plan and progress
    (sent with each message), answers, and proposes changes as action cards. Nothing changes until the
    member taps Apply. Used by planner.js: SportlabCoach.card(ctx) on the Plan dashboard, .bind(ctx). */
 (function () {
@@ -84,18 +84,11 @@
     const { state } = ctx;
     const today = ctx.todayISO();
     const hour = new Date().getHours();
-    const targets = ctx.targets ? ctx.targets() : null;
-    const eaten = eatenToday(state, today);
     const planner = window.SportlabPlanner && window.SportlabPlanner.api;
     const list = planner ? planner.eventsOn(state, today) : [];
     const now = hour * 60 + new Date().getMinutes();
     const nextWorkout = list.find(e => e.type === 'workout' && (Number(e.time.slice(0, 2)) * 60 + Number(e.time.slice(3))) > now);
-    if (targets && hour >= 15 && eaten.total.protein < targets.protein * 0.5) {
-      const short = Math.round(targets.protein - eaten.total.protein);
-      return { line: `You're ${short} g short on protein today.`, ask: 'Quick high-protein dinner idea?' };
-    }
     if (nextWorkout) return { line: `${nextWorkout.title} at ${planner.fmtTime(nextWorkout.time)} today.`, ask: 'What should I eat before training?' };
-    if (!eaten.foods.length && hour >= 10) return { line: 'Nothing in your food diary yet today.', ask: 'Plan my meals for today' };
     return { line: 'Ask about training, food, recovery or your plan.', ask: 'How am I doing this week?' };
   }
 
@@ -147,7 +140,7 @@
     const welcome = `
       <li class="sl-bubble sl-bubble-coach">
         <span class="block">Hey${name ? ` ${esc(name)}` : ''} 👋 I'm your Sportlab coach.</span>
-        <span class="block">I can see your plan, food diary and progress, so ask me anything. I can also move your workouts, log food and build a session for you.</span>
+        <span class="block">I can see your plan and progress, so ask me anything. I can also move your workouts and build a session for you.</span>
       </li>`;
     const list = coach.messages.map((m, i) => {
       if (m.role === 'user') return `<li class="sl-bubble sl-bubble-user">${format(m.text, esc)}</li>`;
