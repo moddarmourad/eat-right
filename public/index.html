@@ -2387,6 +2387,87 @@
         }
       }
 
+      function openSheet(html, { onClose } = {}) {
+        const old = document.getElementById('sl-sheet');
+        if (old) old.remove();
+        const wrap = document.createElement('div');
+        wrap.id = 'sl-sheet';
+        wrap.className = 'fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/75 backdrop-blur-sm sm:items-center sm:p-4';
+        wrap.setAttribute('role', 'dialog');
+        wrap.setAttribute('aria-modal', 'true');
+        wrap.innerHTML = `<div class="sl-sheet-card w-full max-w-md rounded-t-3xl border border-slate-700 bg-slate-900 p-6 shadow-2xl sm:rounded-3xl">${html}</div>`;
+        const last = document.activeElement;
+        const close = () => {
+          wrap.remove();
+          document.removeEventListener('keydown', onKey);
+          if (last && document.contains(last)) last.focus();
+          if (onClose) onClose();
+        };
+        const onKey = e => { if (e.key === 'Escape') close(); };
+        wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-sheet-close]')) close(); });
+        document.addEventListener('keydown', onKey);
+        document.body.appendChild(wrap);
+        const first = wrap.querySelector('[data-sheet-primary]') || wrap.querySelector('button');
+        if (first) first.focus();
+        return { el: wrap, close };
+      }
+
+      const PAY_BADGES = ['Apple Pay', 'Google Pay', 'Visa', 'Mastercard'].map(n =>
+        `<span class="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200">${n}</span>`).join('');
+
+      function confirmCheckout(discipline) {
+        const renewing = ownedDisciplines.size > 0;
+        return new Promise(resolve => {
+          let chosen = false;
+          const sheet = openSheet(`
+            <div class="flex items-center justify-between">
+              <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300"><span aria-hidden="true">🔒</span> Secure checkout</p>
+              <button type="button" data-sheet-close class="rounded-lg px-2 py-1 text-slate-400 hover:text-white" aria-label="Close">✕</button>
+            </div>
+            <h2 class="mt-3 font-display text-2xl font-bold text-white">Sportlab membership</h2>
+            <p class="mt-1 text-sm text-slate-400">${renewing ? '6 more months, added to the time you have left.' : 'Every sport, for 6 months.'}</p>
+            <ul class="mt-5 space-y-2.5 rounded-2xl border border-slate-800 bg-slate-950 p-4 text-sm text-slate-200">
+              <li class="flex gap-2"><span class="text-cyan-300" aria-hidden="true">✓</span> All sports: Boxing, Muay Thai, MMA, BJJ, Wrestling, CrossFit, Hyrox</li>
+              <li class="flex gap-2"><span class="text-cyan-300" aria-hidden="true">✓</span> A new training plan every month</li>
+              <li class="flex gap-2"><span class="text-cyan-300" aria-hidden="true">✓</span> Weight and progress tracking</li>
+              <li class="flex gap-2"><span class="text-cyan-300" aria-hidden="true">✓</span> One payment, nothing renews automatically</li>
+            </ul>
+            <div class="mt-5 flex items-baseline justify-between border-t border-slate-800 pt-4">
+              <span class="text-sm text-slate-400">Total today</span>
+              <span class="font-display text-3xl font-bold text-white tabular-nums">AED 50</span>
+            </div>
+            <button type="button" data-sheet-primary data-pay class="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-cyan-400 px-5 py-4 text-base font-bold text-slate-950 hover:bg-cyan-300">
+              <span aria-hidden="true">🔒</span> Pay AED 50 securely
+            </button>
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-1.5">${PAY_BADGES}</div>
+            <p class="mt-3 text-center text-xs leading-5 text-slate-400">Payment is processed by <span class="font-semibold text-slate-200">Ziina</span>. Sportlab never sees or stores your card details. You come straight back here after paying.</p>
+          `, { onClose: () => { if (!chosen) resolve(false); } });
+          sheet.el.querySelector('[data-pay]').onclick = () => { chosen = true; sheet.close(); resolve(true); };
+        });
+      }
+
+      function showMembershipActive() {
+        const ends = [...memberships.values()].map(m => m.expiresAt).filter(Boolean).sort().pop();
+        const until = ends ? new Date(ends).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+        const sheet = openSheet(`
+          <div class="text-center">
+            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-400/15 text-3xl" aria-hidden="true">✅</div>
+            <h2 class="mt-4 font-display text-2xl font-bold text-white">Membership active</h2>
+            <p class="mt-2 text-sm text-slate-300">Every sport is unlocked${until ? ` until <span class="font-semibold text-white">${esc(until)}</span>` : ' for 6 months'}. Your first monthly plan is ready in Plan.</p>
+            <button type="button" data-sheet-primary data-go-train class="mt-6 w-full rounded-2xl bg-cyan-400 px-5 py-4 text-base font-bold text-slate-950 hover:bg-cyan-300">Start training</button>
+            <button type="button" data-invite class="mt-2 w-full rounded-2xl border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-200 hover:border-[#25D366]">Tell a friend on WhatsApp</button>
+          </div>`);
+        if (window.SportlabShare) window.SportlabShare.bind(sheet.el, { noPrice: inPlayApp, track });
+        sheet.el.querySelector('[data-go-train]').onclick = () => {
+          sheet.close();
+          state.activeTab = 'workouts';
+          save();
+          render();
+          const target = document.getElementById('workout-builder');
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+      }
+
       async function startDisciplineCheckout(discipline) {
         if (inPlayApp || !paidDisciplines.has(discipline)) return;
         if (accountChecking || accountLoading) {
@@ -2407,6 +2488,7 @@
           });
           return;
         }
+        if (!(await confirmCheckout(discipline))) return;
         state.feedback = 'Opening secure checkout…';
         render();
         const requestCheckout = () => fetch('/api/create-discipline-payment', {
@@ -2462,8 +2544,9 @@
               try { localStorage.removeItem(PENDING_CHECKOUT_KEY); } catch (storageError) { /* ignore */ }
               state.feedback = '🎉 Your membership is active: every sport is unlocked for 6 months.';
               render();
-              await loadEntitlements();
+              try { await loadEntitlements(); } catch (refreshError) { /* the unlock is already shown; dates load on next visit */ }
               render();
+              showMembershipActive();
               return;
             }
             await new Promise(resolve => setTimeout(resolve, 1500));
