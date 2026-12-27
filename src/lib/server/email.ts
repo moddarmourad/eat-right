@@ -36,7 +36,7 @@ function renderHtml(email: Email): string {
 <p style="margin:0 0 18px;font-size:13px;font-weight:800;letter-spacing:.14em;color:#22d3ee">SPORTLAB</p>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#f8fafc">${escapeHtml(email.heading)}</h1>
 ${paragraphs}${button}
-<p style="margin:26px 0 0;font-size:12px;line-height:1.5;color:#64748b">Sportlab · workouts, round timer and food diary for fighters in the UAE · <a href="${SITE}" style="color:#64748b">getsportlab.com</a></p>
+<p style="margin:26px 0 0;font-size:12px;line-height:1.5;color:#64748b">Sportlab · workouts, round timer and monthly training plans for fighters in the UAE · <a href="${SITE}" style="color:#64748b">getsportlab.com</a></p>
 </td></tr></table></td></tr></table></body></html>`;
 }
 
@@ -229,4 +229,23 @@ export async function sendAuthEmail(input: {
           button: { label: "Set a new password", url: input.link },
         };
   await deliver(email, `${input.kind}:${input.to}:${Date.now()}`);
+}
+
+/**
+ * One-time update for people who signed up but never became members: the new
+ * AED 50 / 6 months offer. Sent at most once per person (key offer-6m:<user>).
+ */
+export function sendSixMonthOfferEmail(input: { userId: string; email: string; name: string | null }): Promise<boolean> {
+  const hi = firstName(input.name);
+  return sendOnce(`offer-6m:${input.userId}`, "offer_6m", input.userId, {
+    to: input.email,
+    subject: "Every sport for AED 50 (6 months)",
+    heading: hi ? `${hi}, every sport is now one payment` : "Every sport is now one payment",
+    paragraphs: [
+      "You signed up for Sportlab a while ago, so here is what changed.",
+      "One payment of AED 50 now unlocks every sport (Boxing, Muay Thai, MMA, BJJ, Wrestling, CrossFit and Hyrox) for 6 months. You also get a new training plan every month and your weight and progress tracked. Nothing renews automatically.",
+      "This is a one-time update: we will not send you more offers.",
+    ],
+    button: { label: "Unlock every sport", url: `${SITE}/?tab=train` },
+  });
 }

@@ -769,6 +769,7 @@
   <script src="/planner.js"></script>
   <script src="/coach.js"></script>
   <script src="/reviews.js"></script>
+  <script src="/share.js"></script>
   <script>
     (function () {
       const STORAGE_KEY = 'sportlab_allinone_v2';
@@ -972,6 +973,7 @@
         todayISO: () => todayISO(),
         targets: () => (state.macroInputs ? calculateDailyMacros(state.macroInputs) : null),
         track: event => track(event),
+        inPlayApp,
         streak: () => calculateWorkoutStreak(),
         get paidDisciplines() { return paidDisciplines; },
         get ownedDisciplines() { return ownedDisciplines; },
@@ -1750,6 +1752,7 @@
         const name = accountSession && (accountSession.name || accountSession.email);
         return `
           <div class="space-y-5">
+          ${window.SportlabShare ? window.SportlabShare.renderCard() : ''}
           <section class="max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4">
             <div>
               <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Profile settings</p>
@@ -1862,6 +1865,7 @@
       }
 
       function bindEvents() {
+        if (window.SportlabShare) window.SportlabShare.bind(document, { noPrice: inPlayApp, track });
         window.SportlabWellness.bindWater(diaryCtx);
         window.SportlabWellness.bindReminders(diaryCtx);
         window.SportlabWellness.bindSessions(diaryCtx);

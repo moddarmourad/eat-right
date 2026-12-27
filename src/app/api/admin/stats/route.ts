@@ -105,6 +105,7 @@ export async function GET(request: Request) {
           newVisitors7d: countEvent("new_visitor", weekAgo),
           pageViewsToday: countEvent("page_view", today),
           pageViews7d: countEvent("page_view", weekAgo),
+          invites7d: countEvent("invite_shared", weekAgo),
           visitorsCountedSince: visitDays[0] ?? null,
           payingMembers: unlocksByUser.size,
           expiringSoon: entitlements.filter((e) => e.expires_at && Date.parse(e.expires_at) > now && Date.parse(e.expires_at) - now <= week).length,

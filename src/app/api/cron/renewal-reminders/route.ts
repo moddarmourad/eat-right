@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { connection } from "next/server";
-import { emailConfigured, sendRenewalReminderEmail, sendTestEmail } from "@/lib/server/email";
+import { emailConfigured, sendRenewalReminderEmail, sendSixMonthOfferEmail, sendTestEmail } from "@/lib/server/email";
 import { supabaseAdminRequest } from "@/lib/server/supabase";
 
 /** Days before the end of a membership that the reminder goes out. */
@@ -28,6 +28,7 @@ export async function GET(request: Request) {
   }
 
   const now = new Date();
+  const offerSent = await sendOfferOnce(now).catch((error) => { console.error("Offer emails failed.", error); return 0; });
   const until = new Date(now.getTime() + REMIND_DAYS * 86400000);
   const query = new URLSearchParams({ select: "user_id,discipline,expires_at" });
   query.append("expires_at", `gt.${now.toISOString()}`);
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
     const due = await supabaseAdminRequest<{ user_id: string; discipline: string; expires_at: string }[]>(
       `sportlab_discipline_entitlements?${query}`
     );
-    if (!due.length) return Response.json({ sent: 0 });
+    if (!due.length) return Response.json({ sent: 0, offerSent });
 
     const ids = [...new Set(due.map((row) => row.user_id))];
     const accounts = await supabaseAdminRequest<{ user_id: string; email: string; full_name: string | null }[]>(
@@ -66,9 +67,32 @@ export async function GET(request: Request) {
       });
       if (ok) sent += 1;
     }
-    return Response.json({ sent, due: due.length });
+    return Response.json({ sent, due: due.length, offerSent });
   } catch (error) {
     console.error("Renewal reminders failed.", error);
     return Response.json({ error: "Renewal reminders failed." }, { status: 500 });
   }
+}
+
+/** The AED 50 / 6 months launch: one email to people who signed up before the launch and are not members.
+ *  The owner's account (the first one) and test addresses are skipped. Each person gets it at most once
+ *  (sendOnce key), and the step stops by itself after OFFER_UNTIL. */
+const OFFER_SIGNED_UP_BEFORE = "2026-12-28T00:00:00Z";
+const OFFER_UNTIL = "2027-01-10T00:00:00Z";
+async function sendOfferOnce(now: Date): Promise<number> {
+  if (now >= new Date(OFFER_UNTIL)) return 0;
+  const accounts = await supabaseAdminRequest<{ user_id: string; email: string; full_name: string | null }[]>(
+    `sportlab_accounts?select=user_id,email,full_name&created_at=lt.${OFFER_SIGNED_UP_BEFORE}&order=created_at.asc`
+  );
+  const members = await supabaseAdminRequest<{ user_id: string }[]>(
+    `sportlab_discipline_entitlements?select=user_id&expires_at=gt.${now.toISOString()}`
+  );
+  const memberIds = new Set(members.map((m) => m.user_id));
+  let sent = 0;
+  for (const account of accounts.slice(1)) {
+    const email = (account.email || "").toLowerCase();
+    if (!email || memberIds.has(account.user_id) || /@(example\.(com|org|net)|test\.com)$/.test(email)) continue;
+    if (await sendSixMonthOfferEmail({ userId: account.user_id, email: account.email, name: account.full_name })) sent += 1;
+  }
+  return sent;
 }

@@ -721,9 +721,13 @@
             <div class="text-6xl" aria-hidden="true">🏆</div>
             <h2 class="font-display text-3xl font-bold text-white">Session complete</h2>
             <p class="text-slate-300">${esc(player.workout.sport)} · ${minutes} min. Log a glass of water and some protein to recover well.</p>
-            <button type="button" data-session-done class="rounded-xl bg-cyan-400 px-6 py-3 text-sm font-semibold text-slate-950">Done</button>
+            <div class="flex flex-wrap justify-center gap-2">
+              <button type="button" data-invite class="rounded-xl bg-[#25D366] px-5 py-3 text-sm font-bold text-slate-950">Challenge a friend</button>
+              <button type="button" data-session-done class="rounded-xl bg-cyan-400 px-6 py-3 text-sm font-semibold text-slate-950">Done</button>
+            </div>
           </div>
         </div>`;
+      if (window.SportlabShare) window.SportlabShare.bind(el, { noPrice: !!player.ctx.inPlayApp, track: player.ctx.track }, player.workout.sport);
       const done = el.querySelector('[data-session-done]');
       done.onclick = closeSession;
       done.focus();

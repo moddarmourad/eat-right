@@ -451,6 +451,7 @@
           kpi('Paying members', fmt(s.payingMembers), 'With an active membership now', '⭐'),
           kpi('Revenue this week', aed(s.revenueAed7d), `${aed(s.revenueAed)} all time`, '💰'),
           kpi('Visitors today', fmt(s.visitorsToday), `${fmt(s.newVisitorsToday)} new · ${fmt(s.pageViewsToday)} page views`, '🌍'),
+          kpi('Invites sent', fmt(s.invites7d || 0), 'last 7 days · WhatsApp, share or copy link', '🤝'),
           kpi('App opens today', fmt(s.appOpensToday), `${fmt(s.activeAccounts7d)} clients active this week`, '📱')
         ].join('');
 
