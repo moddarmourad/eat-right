@@ -95,6 +95,7 @@
       if (quiet) return;
       S.error = e.status === 401 ? '' : e.message;
       if (e.status === 401) S.group = { needsSignIn: true };
+      else if (e.status !== 404) S.group = {};
       if (e.status === 404) { S.view = 'home'; S.notice = e.message; }
     }
     S.loading = false;
@@ -183,16 +184,16 @@
 
   function postHtml(p) {
     return `<article class="flex gap-2.5 ${p.mine ? 'flex-row-reverse' : ''}" data-post="${esc(p.id)}">
-      <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${p.mine ? 'bg-cyan-400/20 text-cyan-200' : 'bg-slate-800 text-slate-200'} text-sm font-bold" aria-hidden="true">${initial(p.name)}</span>
+      <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${p.team ? 'bg-cyan-400 text-slate-950' : p.mine ? 'bg-cyan-400/20 text-cyan-200' : 'bg-slate-800 text-slate-200'} text-sm font-bold" aria-hidden="true">${p.team ? '★' : initial(p.name)}</span>
       <div class="min-w-0 max-w-[80%]">
-        <p class="text-[11px] text-slate-500 ${p.mine ? 'text-right' : ''}"><span class="font-semibold text-slate-300">${p.mine ? 'You' : esc(p.name)}</span> · ${esc(ago(p.at))}</p>
+        <p class="text-[11px] text-slate-500 ${p.mine ? 'text-right' : ''}"><span class="font-semibold ${p.team ? 'text-cyan-300' : 'text-slate-300'}">${p.mine ? 'You' : esc(p.name)}</span>${p.team ? ' <span class="rounded bg-cyan-400/15 px-1 py-px text-[10px] font-bold uppercase text-cyan-300">Official</span>' : ''} · ${esc(ago(p.at))}</p>
         <div class="mt-1 overflow-hidden rounded-2xl ${p.mine ? 'rounded-tr-md bg-cyan-400/15 border border-cyan-400/25' : 'rounded-tl-md bg-slate-800/80 border border-slate-700/60'}">
           ${p.photo ? `<a href="${esc(p.photo)}" target="_blank" rel="noopener"><img src="${esc(p.photo)}" alt="Photo from ${esc(p.mine ? 'you' : p.name)}" loading="lazy" class="block max-h-80 w-full object-cover"></a>` : ''}
           ${p.text ? `<p class="whitespace-pre-wrap break-words px-3.5 py-2.5 text-[15px] leading-6 text-slate-100" dir="auto">${esc(p.text)}</p>` : ''}
         </div>
         <div class="mt-1 ${p.mine ? 'text-right' : ''}">
           ${p.mine ? `<button type="button" data-c-delpost="${esc(p.id)}" class="text-[11px] text-slate-500 hover:text-rose-300">Delete</button>`
-                   : `<button type="button" data-c-report="${esc(p.id)}" class="text-[11px] text-slate-500 hover:text-amber-300">Report</button>`}
+                   : p.team ? '' : `<button type="button" data-c-report="${esc(p.id)}" class="text-[11px] text-slate-500 hover:text-amber-300">Report</button>`}
         </div>
       </div>
     </article>`;
@@ -204,7 +205,22 @@
     return posts.map(postHtml).join('');
   }
 
+  function lockNote() {
+    const g = S.group || {};
+    if (g.muted) return 'Sportlab has muted your account in groups. You can still read messages and join sessions.';
+    const mode = g.group && g.group.postMode;
+    if (mode === 'admins') return 'Only the Sportlab team posts in this group. You will get a pop-up for new announcements.';
+    if (mode === 'closed') return 'This group is closed for new messages.';
+    return '';
+  }
+
   function chatView() {
+    const locked = lockNote();
+    if (locked) {
+      return `
+      <div id="slc-posts" class="max-h-[55vh] min-h-[240px] space-y-4 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950/60 p-3.5" aria-live="polite">${postsInner()}</div>
+      <p class="mt-3 rounded-2xl border border-slate-800 bg-slate-900 p-3.5 text-center text-sm text-slate-400" role="note">🔒 ${esc(locked)}</p>`;
+    }
     return `
       <div id="slc-posts" class="max-h-[55vh] min-h-[240px] space-y-4 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950/60 p-3.5" aria-live="polite">${postsInner()}</div>
       <form id="slc-compose" class="mt-3 rounded-2xl border border-slate-800 bg-slate-900 p-2.5" novalidate>
@@ -247,7 +263,7 @@
     soon.setMinutes(0, 0, 0);
     const local = new Date(soon.getTime() - soon.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     return `
-      ${S.scheduling ? `<form id="slc-session" class="rounded-2xl border border-cyan-400/30 bg-slate-900 p-4" novalidate>
+      ${lockNote() ? '' : S.scheduling ? `<form id="slc-session" class="rounded-2xl border border-cyan-400/30 bg-slate-900 p-4" novalidate>
           <h4 class="font-semibold text-white">Schedule a training session</h4>
           <label class="mt-3 block text-sm font-semibold text-slate-200">What
             <input name="title" maxlength="80" required class="${field}" placeholder="Sparring + pads, all levels" dir="auto"></label>

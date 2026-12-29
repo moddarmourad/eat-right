@@ -284,7 +284,7 @@
 
       <!-- COMMUNITY -->
       <section data-page="community" hidden>
-        <div class="page-head"><h1>Community</h1><p>Group chats in the app. A post is hidden automatically once 3 people report it. You can hide, restore or delete any post, and hide whole groups.</p></div>
+        <div class="page-head"><h1>Community</h1><p>Control the group chats: hide or delete posts, mute or block people, choose who can post in each group, and post announcements as Sportlab Team. A post is hidden automatically once 3 people report it.</p></div>
         <div class="chips" id="community-filters" role="group" aria-label="Filter community" style="margin-bottom:14px"></div>
         <div class="list" id="community-list"><p class="empty">Loading…</p></div>
       </section>
@@ -648,7 +648,8 @@
 
       /* ---------- Community ---------- */
       let community = null, communityFilter = 'reported';
-      const COMMUNITY_FILTERS = [['reported', 'Reported'], ['posts', 'All posts'], ['groups', 'Groups']];
+      const COMMUNITY_FILTERS = [['reported', 'Reported'], ['posts', 'All posts'], ['people', 'People'], ['groups', 'Groups'], ['announce', 'Announce']];
+      const MODE_LABEL = { everyone: 'Everyone can post', admins: 'Only Sportlab Team', closed: 'Closed: nobody can post' };
       async function loadCommunity() {
         try {
           const res = await fetch('/api/admin/community', { cache: 'no-store' });
@@ -656,23 +657,55 @@
           const body = await res.json();
           if (!res.ok) throw new Error(body.error);
           community = body;
-        } catch { community = community || { posts: [], groups: [] }; toast('Could not load the community.'); }
-        const reported = community.posts.filter(p => p.reports > 0).length;
+        } catch { community = community || { posts: [], groups: [], people: [] }; toast('Could not load the community.'); }
+        const reported = community.posts.filter(p => p.reports > 0 && !p.hidden).length;
         $('count-community').textContent = reported ? fmt(reported) : '';
         if (page === 'community') renderCommunity();
       }
+      function statusPillUser(p) {
+        if (p.status === 'ban') return `<span class="pill failed">⛔ Blocked${p.until ? ` until ${esc(new Date(p.until).toLocaleDateString())}` : ''}</span>`;
+        if (p.status === 'mute') return `<span class="pill pending">🔇 Muted${p.until ? ` until ${esc(new Date(p.until).toLocaleDateString())}` : ''}</span>`;
+        return '<span class="pill completed">✓ Can send</span>';
+      }
       function renderCommunity() {
         const reported = community.posts.filter(p => p.reports > 0);
-        const counts = { reported: reported.length, posts: community.posts.length, groups: community.groups.length };
-        $('community-filters').innerHTML = COMMUNITY_FILTERS.map(([k, label]) => `<button class="chip" type="button" aria-pressed="${k === communityFilter}" data-cf="${k}">${esc(label)} ${fmt(counts[k] || 0)}</button>`).join('');
+        const people = community.people || [];
+        const counts = { reported: reported.length, posts: community.posts.length, groups: community.groups.length, people: people.length };
+        $('community-filters').innerHTML = COMMUNITY_FILTERS.map(([k, label]) => `<button class="chip" type="button" aria-pressed="${k === communityFilter}" data-cf="${k}">${esc(label)}${k in counts ? ' ' + fmt(counts[k] || 0) : ''}</button>`).join('');
         $('community-filters').querySelectorAll('[data-cf]').forEach(b => { b.onclick = () => { communityFilter = b.getAttribute('data-cf'); renderCommunity(); }; });
         let html = '';
-        if (communityFilter === 'groups') {
+        if (communityFilter === 'announce') {
+          html = `<form class="review" id="announce-form">
+            <div class="top-line"><strong>Post as Sportlab Team</strong></div>
+            <p class="meta">Goes into the group chat with a Sportlab Team badge, and members get a pop-up. Works even when a group is set to "Only Sportlab Team".</p>
+            <select name="groupId" required style="width:100%;padding:10px;border-radius:10px;background:transparent;color:inherit;border:1px solid var(--line)">${community.groups.filter(g => !g.hidden).map(g => `<option value="${esc(g.id)}">${esc(g.name)} (${fmt(g.members)})</option>`).join('')}</select>
+            <textarea name="text" maxlength="1000" rows="4" required placeholder="Welcome! This week's session is…" style="width:100%;padding:10px;border-radius:10px;background:transparent;color:inherit;border:1px solid var(--line);font:inherit" dir="auto"></textarea>
+            <div class="acts"><button class="btn btn-primary" type="submit">Post announcement</button></div>
+          </form>`;
+        } else if (communityFilter === 'people') {
+          html = people.map(p => `
+            <div class="review">
+              <div class="top-line"><strong>${esc(p.name)}</strong>${statusPillUser(p)}</div>
+              <div class="meta">${esc(p.email || 'no email')} · in ${fmt(p.groups)} group${p.groups === 1 ? '' : 's'} · ${fmt(p.posts)} recent post${p.posts === 1 ? '' : 's'}</div>
+              <div class="acts">
+                ${p.status !== 'allowed' ? `<button class="btn btn-primary" type="button" data-ua="allow" data-id="${esc(p.id)}">Allow to send again</button>` : ''}
+                ${p.status !== 'mute' ? `<button class="btn btn-ghost" type="button" data-ua="mute" data-days="1" data-id="${esc(p.id)}">Mute 24 h</button>
+                <button class="btn btn-ghost" type="button" data-ua="mute" data-days="7" data-id="${esc(p.id)}">Mute 7 days</button>
+                <button class="btn btn-ghost" type="button" data-ua="mute" data-days="" data-id="${esc(p.id)}">Mute</button>` : ''}
+                ${p.status !== 'ban' ? `<button class="btn btn-danger" type="button" data-ua="ban" data-days="" data-id="${esc(p.id)}">Block from groups</button>` : ''}
+              </div>
+            </div>`).join('');
+          if (html) html = '<p class="meta" style="padding:0 16px 8px">Muted: can read, cannot send messages or create sessions. Blocked: cannot open groups at all.</p>' + html;
+        } else if (communityFilter === 'groups') {
           html = community.groups.map(g => `
             <div class="review">
               <div class="top-line"><strong dir="auto">${esc(g.name)}</strong><span class="pill ${g.hidden ? 'hidden' : 'completed'}">${g.hidden ? 'Hidden' : '✓ Live'}</span></div>
               <div class="meta">${esc(g.sport)}${g.city ? ` · ${esc(g.city)}` : ''} · ${fmt(g.members)} members${g.official ? ' · Official' : ''} · created ${esc(ago(g.at))}</div>
-              <div class="acts"><button class="btn btn-ghost" type="button" data-ca="${g.hidden ? 'show' : 'hide'}" data-kind="group" data-id="${esc(g.id)}">${g.hidden ? 'Show group' : 'Hide group'}</button></div>
+              <div class="acts">
+                <label class="meta" style="display:flex;align-items:center;gap:8px">Who can post
+                  <select data-gmode="${esc(g.id)}" style="padding:8px;border-radius:10px">${Object.entries(MODE_LABEL).map(([k, l]) => `<option value="${k}" ${g.postMode === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+                <button class="btn btn-ghost" type="button" data-ca="${g.hidden ? 'show' : 'hide'}" data-kind="group" data-id="${esc(g.id)}">${g.hidden ? 'Show group' : 'Hide group'}</button>
+              </div>
             </div>`).join('');
         } else {
           const list = communityFilter === 'reported' ? reported : community.posts;
@@ -681,25 +714,43 @@
               <div class="top-line"><span class="meta">${esc(p.group)}</span><span class="pill ${p.hidden ? 'hidden' : 'completed'}">${p.hidden ? 'Hidden' : '✓ Visible'}${p.reports ? ` · ${fmt(p.reports)} report${p.reports === 1 ? '' : 's'}` : ''}</span></div>
               ${p.photo ? `<a href="${esc(p.photo)}" target="_blank" rel="noopener"><img src="${esc(p.photo)}" alt="Posted photo" style="max-height:220px;border-radius:12px"></a>` : ''}
               ${p.text ? `<p class="text" dir="auto" style="white-space:pre-wrap">${esc(p.text)}</p>` : ''}
-              <div class="meta">${esc(p.name)} · ${esc(ago(p.at))}</div>
+              <div class="meta">${p.team ? '⭐ ' : ''}${esc(p.name)} · ${esc(ago(p.at))}</div>
               <div class="acts">
                 <button class="btn btn-ghost" type="button" data-ca="${p.hidden ? 'show' : 'hide'}" data-kind="post" data-id="${esc(p.id)}">${p.hidden ? 'Show again' : 'Hide'}</button>
                 <button class="btn btn-danger" type="button" data-ca="delete" data-kind="post" data-id="${esc(p.id)}">Delete</button>
+                ${p.userId ? `<button class="btn btn-ghost" type="button" data-ua="mute" data-days="7" data-id="${esc(p.userId)}">Mute writer 7 days</button>` : ''}
               </div>
             </div>`).join('');
         }
         $('community-list').innerHTML = html || `<p class="empty">${communityFilter === 'reported' ? 'Nothing reported. Posts people report show up here.' : 'Nothing here yet.'}</p>`;
-        $('community-list').querySelectorAll('[data-ca]').forEach(b => { b.onclick = () => communityAction(b.getAttribute('data-id'), b.getAttribute('data-kind'), b.getAttribute('data-ca'), b); });
+        const list = $('community-list');
+        list.querySelectorAll('[data-ca]').forEach(b => { b.onclick = () => communityAction({ id: b.getAttribute('data-id'), kind: b.getAttribute('data-kind'), action: b.getAttribute('data-ca') }, b); });
+        list.querySelectorAll('[data-ua]').forEach(b => {
+          b.onclick = () => {
+            const action = b.getAttribute('data-ua');
+            if (action === 'ban' && !confirm('Block this person from all groups?')) return;
+            communityAction({ id: b.getAttribute('data-id'), kind: 'user', action, days: b.getAttribute('data-days') || null }, b);
+          };
+        });
+        list.querySelectorAll('[data-gmode]').forEach(sel => { sel.onchange = () => communityAction({ id: sel.getAttribute('data-gmode'), kind: 'group', action: 'mode', mode: sel.value }, sel); });
+        const form = $('announce-form');
+        if (form) form.onsubmit = e => {
+          e.preventDefault();
+          const f = new FormData(form);
+          communityAction({ kind: 'announce', groupId: f.get('groupId'), text: f.get('text') }, form.querySelector('button'));
+        };
       }
-      async function communityAction(id, kind, action, btn) {
-        if (action === 'delete' && !confirm('Delete this post for good?')) return;
+      async function communityAction(payload, btn) {
+        if (payload.action === 'delete' && !confirm('Delete this post for good?')) return;
         btn.disabled = true;
         try {
-          const res = await fetch('/api/admin/community', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, kind, action }) });
+          const res = await fetch('/api/admin/community', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
           const body = await res.json().catch(() => ({}));
           if (res.status === 401) { show('login'); return; }
           if (!res.ok) throw new Error(body.error);
-          toast({ hide: 'Hidden from the app.', show: 'Visible again.', delete: 'Post deleted.' }[action]);
+          toast(payload.kind === 'announce' ? 'Announcement posted.' : payload.kind === 'user'
+            ? { allow: 'They can send again.', mute: 'Muted: they can read but not send.', ban: 'Blocked from groups.' }[payload.action]
+            : payload.action === 'mode' ? 'Posting rule saved.' : { hide: 'Hidden from the app.', show: 'Visible again.', delete: 'Post deleted.' }[payload.action]);
           await loadCommunity();
         } catch (e) { toast((e && e.message) || 'Could not update.'); btn.disabled = false; }
       }

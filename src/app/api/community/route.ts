@@ -1,6 +1,6 @@
 import {
   cleanGroupInput, cleanMultiline, COMMUNITY_SPORTS, countSince, decodePhoto, deletePhotos, displayNameFor, hasLink,
-  isMember, loadGroup, notifyNewPost, notifyNewSession, notifyRsvp, publicGroup, q, signPhotos, touchGroup, uploadPhoto, UUID,
+  isMember, loadGroup, postModeError, restrictionFor, TEAM_ID, notifyNewPost, notifyNewSession, notifyRsvp, publicGroup, q, signPhotos, touchGroup, uploadPhoto, UUID,
   type GroupRow, type PostRow, type SessionRow,
 } from "@/lib/server/community";
 import { after } from "next/server";
@@ -21,6 +21,8 @@ export async function GET(request: Request) {
     const user = await getAuthenticatedUser(request).catch(() => null);
     if (params.get("view") === "group") {
       if (!user) return fail("Sign in to open groups.", 401);
+      const restriction = await restrictionFor(user.id);
+      if (restriction === "ban") return fail("Your access to groups has been turned off by Sportlab.", 403);
       const group = await loadGroup(params.get("id") ?? "");
       if (!group) return fail("This group no longer exists.", 404);
       const member = await isMember(group.id, user.id);
@@ -45,10 +47,11 @@ export async function GET(request: Request) {
       return Response.json({
         group: publicGroup(group),
         member: true,
+        muted: restriction === "mute",
         canDelete: group.created_by === user.id && !group.official,
         posts: posts.reverse().map((p) => ({
           id: p.id, name: p.display_name, text: p.body, photo: p.photo_path ? photos.get(p.photo_path) ?? null : null,
-          at: p.created_at, mine: p.user_id === user.id,
+          at: p.created_at, mine: p.user_id === user.id, team: p.user_id === TEAM_ID,
         })),
         sessions: sessions.map((s) => {
           const going = rsvps.filter((r) => r.session_id === s.id);
@@ -102,6 +105,11 @@ export async function POST(request: Request) {
   try {
     const user = await getAuthenticatedUser(request);
     if (!user) return fail("Sign in first.", 401);
+    const restriction = await restrictionFor(user.id);
+    if (restriction === "ban" && action !== "leave") return fail("Your access to groups has been turned off by Sportlab.", 403);
+    if (restriction === "mute" && ["create_group", "post", "create_session"].includes(action)) {
+      return fail("You can't send messages or create sessions right now. Sportlab has muted your account in groups.", 403);
+    }
 
     if (action === "create_group") {
       const input = cleanGroupInput(body);
@@ -162,6 +170,8 @@ export async function POST(request: Request) {
       const group = await loadGroup(String(body.groupId ?? ""));
       if (!group) return fail("This group no longer exists.", 404);
       if (!(await isMember(group.id, user.id))) return fail("Join the group to post.", 403);
+      const modeErrorPost = postModeError(group);
+      if (modeErrorPost) return fail(modeErrorPost, 403);
       const text = cleanMultiline(body.text, 1000);
       const photo = decodePhoto(body.photo);
       if (photo === "invalid") return fail("That photo could not be used. Try another one.", 400);
@@ -210,7 +220,7 @@ export async function POST(request: Request) {
       await supabaseAdminRequest<void>(`sportlab_group_posts?id=eq.${q(id)}`, {
         method: "PATCH",
         headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ report_count: reports.length, ...(reports.length >= HIDE_AFTER_REPORTS ? { hidden: true } : {}) }),
+        body: JSON.stringify({ report_count: reports.length, ...(reports.length >= HIDE_AFTER_REPORTS && post.user_id !== TEAM_ID ? { hidden: true } : {}) }),
       });
       return Response.json({ ok: true }, { headers: noStore });
     }
@@ -219,6 +229,8 @@ export async function POST(request: Request) {
       const group = await loadGroup(String(body.groupId ?? ""));
       if (!group) return fail("This group no longer exists.", 404);
       if (!(await isMember(group.id, user.id))) return fail("Join the group to schedule a session.", 403);
+      const modeErrorSession = postModeError(group);
+      if (modeErrorSession) return fail(modeErrorSession.replace("post", "schedule sessions").replace("new messages", "new sessions"), 403);
       const title = cleanText(body.title, 80);
       const place = cleanText(body.place, 120);
       const notes = cleanText(body.notes, 300);

@@ -13,7 +13,12 @@ const MAX_PHOTO_BYTES = 1_500_000;
 export interface GroupRow {
   id: string; sport: string; name: string; city: string; description: string; created_by: string | null;
   official: boolean; hidden: boolean; member_count: number; last_activity_at: string; created_at: string;
+  post_mode: PostMode;
 }
+export type PostMode = "everyone" | "admins" | "closed";
+/** Posts written by the admin from the admin panel use this id and show as Sportlab Team. */
+export const TEAM_ID = "00000000-0000-0000-0000-000000000000";
+export const TEAM_NAME = "Sportlab Team";
 export interface PostRow {
   id: string; group_id: string; user_id: string; display_name: string; body: string; photo_path: string | null;
   hidden: boolean; report_count: number; created_at: string;
@@ -51,7 +56,7 @@ export async function displayNameFor(userId: string): Promise<string> {
 export function publicGroup(g: GroupRow) {
   return {
     id: g.id, sport: g.sport, name: g.name, city: g.city, description: g.description, official: g.official,
-    members: g.member_count, lastActivity: g.last_activity_at,
+    members: g.member_count, lastActivity: g.last_activity_at, postMode: g.post_mode ?? "everyone",
   };
 }
 
@@ -253,4 +258,20 @@ export async function sendSessionReminders(now: Date): Promise<number> {
     }), `sl-soon-${s.id}`, `/?group=${s.group_id}&gtab=sessions`);
   }
   return sent;
+}
+
+/** "mute": can read but not send. "ban": cannot use groups. Expired restrictions count as none. */
+export async function restrictionFor(userId: string): Promise<"mute" | "ban" | null> {
+  const rows = await supabaseAdminRequest<{ level: "mute" | "ban"; until: string | null }[]>(
+    `sportlab_community_restrictions?select=level,until&user_id=eq.${q(userId)}&limit=1`
+  );
+  const r = rows[0];
+  if (!r || (r.until && Date.parse(r.until) < Date.now())) return null;
+  return r.level;
+}
+
+export function postModeError(group: GroupRow): string | null {
+  if (group.post_mode === "admins") return "Only the Sportlab team can post in this group.";
+  if (group.post_mode === "closed") return "This group is closed for new messages.";
+  return null;
 }
