@@ -1,4 +1,4 @@
-import {
+import { hasContact,
   cleanGroupInput, cleanMultiline, COMMUNITY_SPORTS, countSince, decodePhoto, deletePhotos, displayNameFor, hasLink,
   isMember, loadGroup, postModeError, restrictionFor, TEAM_ID, notifyNewPost, notifyNewSession, notifyRsvp, publicGroup, q, signPhotos, touchGroup, uploadPhoto, UUID,
   type GroupRow, type PostRow, type SessionRow,
@@ -109,6 +109,13 @@ export async function POST(request: Request) {
     if (restriction === "ban" && action !== "leave") return fail("Your access to groups has been turned off by Sportlab.", 403);
     if (restriction === "mute" && ["create_group", "post", "create_session"].includes(action)) {
       return fail("You can't send messages or create sessions right now. Sportlab has muted your account in groups.", 403);
+    }
+
+    if (["join", "create_group", "post", "create_session", "rsvp"].includes(action) && !(await hasContact(user.id))) {
+      return Response.json(
+        { error: "Add your name and phone number first.", needContact: true },
+        { status: 428, headers: noStore }
+      );
     }
 
     if (action === "create_group") {

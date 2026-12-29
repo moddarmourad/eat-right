@@ -284,7 +284,7 @@
 
       <!-- COMMUNITY -->
       <section data-page="community" hidden>
-        <div class="page-head"><h1>Community</h1><p>Control the group chats: hide or delete posts, mute or block people, choose who can post in each group, and post announcements as Sportlab Team. A post is hidden automatically once 3 people report it.</p></div>
+        <div class="page-head"><h1>Community</h1><p>Control the group chats: hide or delete posts, see each member's name and phone, mute or block people, choose who can post in each group, and post announcements as Sportlab Team. A post is hidden automatically once 3 people report it.</p></div>
         <div class="chips" id="community-filters" role="group" aria-label="Filter community" style="margin-bottom:14px"></div>
         <div class="list" id="community-list"><p class="empty">Loading…</p></div>
       </section>
@@ -686,7 +686,7 @@
           html = people.map(p => `
             <div class="review">
               <div class="top-line"><strong>${esc(p.name)}</strong>${statusPillUser(p)}</div>
-              <div class="meta">${esc(p.email || 'no email')} · in ${fmt(p.groups)} group${p.groups === 1 ? '' : 's'} · ${fmt(p.posts)} recent post${p.posts === 1 ? '' : 's'}</div>
+              <div class="meta">${p.phone ? `<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a> · <a href="https://wa.me/${esc(p.phone.replace(/[^0-9]/g, ''))}" target="_blank" rel="noopener">WhatsApp</a> · ` : 'no phone · '}${esc(p.email || 'no email')} · in ${fmt(p.groups)} group${p.groups === 1 ? '' : 's'} · ${fmt(p.posts)} recent post${p.posts === 1 ? '' : 's'}</div>
               <div class="acts">
                 ${p.status !== 'allowed' ? `<button class="btn btn-primary" type="button" data-ua="allow" data-id="${esc(p.id)}">Allow to send again</button>` : ''}
                 ${p.status !== 'mute' ? `<button class="btn btn-ghost" type="button" data-ua="mute" data-days="1" data-id="${esc(p.id)}">Mute 24 h</button>

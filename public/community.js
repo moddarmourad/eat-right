@@ -59,6 +59,7 @@
     if (!response.ok) {
       const error = new Error(data.error || 'Something went wrong. Try again.');
       error.status = response.status;
+      error.needContact = !!data.needContact;
       throw error;
     }
     return data;
@@ -401,6 +402,7 @@
     } catch (e) {
       S.busy = false;
       if (e.status === 401) { if (ctx) ctx.openAccount(); return; }
+      if (e.needContact && ctx && ctx.askContact) { paint(); ctx.askContact(() => act(body, after)); return; }
       S.error = e.message;
       paint();
     }

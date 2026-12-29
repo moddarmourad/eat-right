@@ -991,6 +991,7 @@
         onSessionFinished: workout => window.SportlabPlan.onSessionFinished(diaryCtx, workout),
         get user() { return accountSession; },
         get accountChecking() { return accountChecking; },
+        askContact: onDone => { if (!document.getElementById('contact-gate')) showContactGate(accountSession && accountSession.name || '', onDone, 'groups'); },
         openAccount: () => {
           state.activeTab = 'profile';
           save();
@@ -2218,7 +2219,7 @@
         }
       }
 
-      function showContactGate(name) {
+      function showContactGate(name, onDone, reason) {
         const gate = document.createElement('div');
         gate.id = 'contact-gate';
         gate.setAttribute('role', 'dialog');
@@ -2227,9 +2228,9 @@
         gate.className = 'fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-slate-950/90 backdrop-blur p-4';
         gate.innerHTML = `
           <form data-clarity-mask="True" class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl" novalidate>
-            <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">One last step</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">${reason === 'groups' ? 'Before you join' : 'One last step'}</p>
             <h2 id="contact-gate-title" class="mt-1 font-display text-2xl font-bold text-white">Your name and phone</h2>
-            <p class="mt-1 text-sm text-slate-400">So the Sportlab team can reach you about your account and memberships. We never share it.</p>
+            <p class="mt-1 text-sm text-slate-400">${reason === 'groups' ? 'Groups need your real name and phone number. Other members only see your first name and initial; your number stays with the Sportlab team.' : 'So the Sportlab team can reach you about your account and memberships. We never share it.'}</p>
             <label class="mt-4 block text-xs text-slate-400">Full name
               <input name="name" autocomplete="name" required maxlength="80" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white" value="${esc(name)}">
             </label>
@@ -2259,6 +2260,7 @@
             const result = await readApiResponse(response);
             if (!response.ok) throw new Error(result.error || 'Could not save your details.');
             gate.remove();
+            if (typeof onDone === 'function') onDone();
           } catch (err) {
             error.textContent = err instanceof Error ? err.message : 'Could not save your details.';
           } finally {

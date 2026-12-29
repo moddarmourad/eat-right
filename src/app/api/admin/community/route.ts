@@ -39,11 +39,12 @@ export async function GET(request: Request) {
     for (const r of restrictions) if (!people.has(r.user_id)) people.set(r.user_id, { id: r.user_id, name: "Former member", groups: 0, posts: 0 });
     const ids = [...people.keys()];
     const accounts = ids.length
-      ? await supabaseAdminRequest<{ user_id: string; email: string }[]>(
-          `sportlab_accounts?select=user_id,email&user_id=in.(${ids.map(encodeURIComponent).join(",")})`
+      ? await supabaseAdminRequest<{ user_id: string; email: string; full_name: string | null; phone: string | null }[]>(
+          `sportlab_accounts?select=user_id,email,full_name,phone&user_id=in.(${ids.map(encodeURIComponent).join(",")})`
         )
       : [];
     const email = new Map(accounts.map((a) => [a.user_id, a.email]));
+    const contact = new Map(accounts.map((a) => [a.user_id, a]));
     const status = new Map(restrictions.map((r) => [r.user_id, r]));
 
     return Response.json({
@@ -60,7 +61,8 @@ export async function GET(request: Request) {
         .map((p) => {
           const r = status.get(p.id);
           const active = r && (!r.until || Date.parse(r.until) > Date.now());
-          return { ...p, email: email.get(p.id) ?? "", status: active ? r.level : "allowed", until: active ? r.until : null };
+          const c = contact.get(p.id);
+          return { ...p, name: c?.full_name || p.name, phone: c?.phone ?? "", email: email.get(p.id) ?? "", status: active ? r.level : "allowed", until: active ? r.until : null };
         })
         .sort((a, b) => (a.status === "allowed" ? 1 : 0) - (b.status === "allowed" ? 1 : 0) || b.posts - a.posts),
     }, { headers: noStore });

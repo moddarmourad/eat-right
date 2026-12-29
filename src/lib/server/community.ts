@@ -53,6 +53,14 @@ export async function displayNameFor(userId: string): Promise<string> {
   return shortName(rows[0]?.full_name ?? "") || "Sportlab member";
 }
 
+/** Name and phone saved on the account; groups need both. */
+export async function hasContact(userId: string): Promise<boolean> {
+  const rows = await supabaseAdminRequest<{ full_name: string | null; phone: string | null }[]>(
+    `sportlab_accounts?select=full_name,phone&user_id=eq.${q(userId)}&limit=1`
+  );
+  return !!(rows[0]?.phone && rows[0]?.full_name);
+}
+
 export function publicGroup(g: GroupRow) {
   return {
     id: g.id, sport: g.sport, name: g.name, city: g.city, description: g.description, official: g.official,
