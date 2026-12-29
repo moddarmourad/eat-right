@@ -7,7 +7,7 @@
   const S = {
     view: 'home', sport: '', home: null, homeKey: '', group: null, groupId: '', tab: 'chat',
     loading: false, error: '', notice: '', busy: false, draft: '', photo: '', userKey: null,
-    creating: false, scheduling: false, poll: 0
+    creating: false, scheduling: false, poll: 0, pushOn: null, copied: false
   };
   let ctx = null;
 
@@ -18,7 +18,9 @@
     if (/^[0-9a-f-]{36}$/i.test(id)) {
       S.view = 'group';
       S.groupId = id;
+      if (params.get('gtab') === 'sessions') S.tab = 'sessions';
       params.delete('group');
+      params.delete('gtab');
       const query = params.toString();
       history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
     }
@@ -98,6 +100,7 @@
     S.loading = false;
     paint();
     scrollChatToEnd();
+    if (S.group && S.group.member) void checkPush();
   }
 
   function startPolling() {
@@ -231,6 +234,7 @@
       </div>
       <div class="mt-3 flex gap-2">
         <button type="button" data-c-rsvp="${esc(s.id)}" data-going="${s.imGoing ? '0' : '1'}" class="flex-1 rounded-xl px-4 py-2.5 text-sm font-bold ${s.imGoing ? 'border border-emerald-400/50 bg-emerald-400/10 text-emerald-300' : 'bg-cyan-400 text-slate-950 hover:bg-cyan-300'}">${s.imGoing ? '✓ Going' : "I'm going"}</button>
+        <button type="button" data-c-sharesession="${esc(s.id)}" class="rounded-xl border border-slate-700 px-3 py-2.5 text-sm text-slate-300 hover:border-[#25D366]" aria-label="Share this session">Share</button>
         ${s.mine ? `<button type="button" data-c-delsession="${esc(s.id)}" class="rounded-xl border border-slate-700 px-3 py-2.5 text-sm text-slate-400 hover:text-rose-300">Cancel</button>` : ''}
       </div>
     </article>`;
@@ -263,6 +267,39 @@
       <div class="mt-4 space-y-3">
         ${sessions.length ? sessions.map(sessionCard).join('') : '<p class="py-6 text-center text-sm text-slate-400">No sessions planned yet. Schedule one and the group can join you.</p>'}
       </div>`;
+  }
+
+  const groupLink = g => `https://getsportlab.com/?group=${encodeURIComponent(g.id)}`;
+
+  function inviteBox(g) {
+    return `<div class="mt-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+      <p class="text-sm font-semibold text-white">Invite link</p>
+      <p class="mt-0.5 text-xs text-slate-400">Anyone with this link can open the group and join.</p>
+      <div class="mt-2.5 flex items-center gap-2">
+        <input readonly value="${esc(groupLink(g))}" aria-label="Group invite link" class="min-w-0 flex-1 truncate rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-200" data-c-linkfield>
+        <button type="button" data-c-copy class="shrink-0 rounded-xl border border-slate-600 px-3.5 py-2.5 text-sm font-semibold text-white hover:border-cyan-400">${S.copied ? '✓ Copied' : 'Copy'}</button>
+      </div>
+    </div>`;
+  }
+
+  function pushBanner() {
+    if (S.pushOn !== false) return '';
+    return `<div class="mt-3 flex items-center gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-3.5">
+      <span class="text-2xl" aria-hidden="true">🔔</span>
+      <p class="min-w-0 flex-1 text-sm text-amber-100">Get a pop-up when someone schedules a session, 1 hour before you train, and for new messages.</p>
+      <button type="button" data-c-push class="shrink-0 rounded-xl bg-amber-300 px-3.5 py-2.5 text-sm font-bold text-slate-950">Turn on</button>
+    </div>`;
+  }
+
+  async function checkPush() {
+    let on = false;
+    try {
+      if ('Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        on = !!(reg && reg.pushManager && await reg.pushManager.getSubscription());
+      }
+    } catch (e) { on = false; }
+    if (on !== S.pushOn) { S.pushOn = on; if (S.view === 'group') paint(); }
   }
 
   function groupView() {
@@ -299,6 +336,7 @@
         ${!data.member ? `<p class="mt-3 text-xs text-slate-400">${data.upcoming ? `${data.upcoming} training session${data.upcoming === 1 ? '' : 's'} coming up. ` : ''}Join to see the chat and sessions.</p>` : ''}
         ${!data.member && S.error ? `<p class="mt-2 text-sm text-rose-300" role="alert">${esc(S.error)}</p>` : ''}
       </div>
+      ${data.member ? inviteBox(g) + pushBanner() : ''}
       ${data.member ? `<div class="mt-4 flex gap-1 rounded-2xl border border-slate-800 bg-slate-900 p-1">${tabBtn('chat', '💬 Chat')}${tabBtn('sessions', `📅 Sessions${data.sessions && data.sessions.length ? ` (${data.sessions.length})` : ''}`)}</div>
         <div class="mt-3">${S.tab === 'chat' ? chatView() : sessionsView()}</div>` : ''}`;
   }
@@ -438,7 +476,7 @@
     if (invite) invite.onclick = async () => {
       const g = S.group && S.group.group;
       if (!g) return;
-      const url = `https://getsportlab.com/?group=${encodeURIComponent(g.id)}`;
+      const url = groupLink(g);
       const text = `Join my ${g.sport} group "${g.name}" on Sportlab. We plan training sessions there: ${url}`;
       if (ctx) ctx.track('invite_shared');
       if (navigator.share) {
@@ -447,6 +485,35 @@
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
     };
 
+    const copy = root.querySelector('[data-c-copy]');
+    if (copy) copy.onclick = async () => {
+      const field = root.querySelector('[data-c-linkfield]');
+      try { await navigator.clipboard.writeText(field.value); } catch (e) { field.select(); document.execCommand && document.execCommand('copy'); }
+      if (ctx) ctx.track('invite_shared');
+      S.copied = true; copy.textContent = '✓ Copied';
+      setTimeout(() => { S.copied = false; }, 2500);
+    };
+    const push = root.querySelector('[data-c-push]');
+    if (push) push.onclick = async () => {
+      if (window.SportlabPlanner && window.SportlabPlanner.enablePush && ctx) {
+        await window.SportlabPlanner.enablePush(ctx, '🔔 Notifications on. You will get a pop-up for new sessions and before you train.');
+      }
+      await checkPush();
+    };
+    root.querySelectorAll('[data-c-sharesession]').forEach(b => {
+      b.onclick = async () => {
+        const g = S.group && S.group.group;
+        const s = g && (S.group.sessions || []).find(x => x.id === b.getAttribute('data-c-sharesession'));
+        if (!s) return;
+        const url = `${groupLink(g)}&gtab=sessions`;
+        const text = `${s.title} · ${when(s.startsAt)}${s.place ? ` · ${s.place}` : ''}. Join us on Sportlab (${g.name}): ${url}`;
+        if (ctx) ctx.track('invite_shared');
+        if (navigator.share) {
+          try { await navigator.share({ title: s.title, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+        }
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+      };
+    });
     root.querySelectorAll('[data-c-tab]').forEach(b => {
       b.onclick = () => { S.tab = b.getAttribute('data-c-tab'); S.error = ''; paint(); if (S.tab === 'chat') scrollChatToEnd(); };
     });
@@ -531,6 +598,12 @@
     }
     startPolling();
   }
+
+  // Back to the app (for example after tapping a notification or allowing them in settings): refresh.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !document.getElementById('sl-community')) return;
+    if (S.view === 'group' && S.group && S.group.member) { void checkPush(); void loadGroup(true); }
+  });
 
   function opensGroup() { return S.view === 'group' && !!S.groupId && !S.group; }
 

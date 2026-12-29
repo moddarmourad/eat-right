@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { connection } from "next/server";
 import { cleanDone, cleanEvents, cleanTz, dueNotifications } from "@/lib/server/agenda";
+import { sendSessionReminders } from "@/lib/server/community";
 import { allSubscribedUsers, sendToSubs, subscriptionsFor } from "@/lib/server/push";
 import { supabaseAdminRequest } from "@/lib/server/supabase";
 
@@ -19,8 +20,11 @@ async function run(request: Request) {
   await connection();
   if (!authorised(request)) return Response.json({ error: "Not allowed." }, { status: 401 });
 
+  // Group training sessions starting in about an hour.
+  const sessionReminders = await sendSessionReminders(new Date()).catch((error) => { console.error("Session reminders failed.", error); return 0; });
+
   const users = await allSubscribedUsers();
-  if (!users.length) return Response.json({ users: 0, sent: 0 });
+  if (!users.length) return Response.json({ users: 0, sent: 0, sessionReminders });
   const agendas = await supabaseAdminRequest<AgendaRow[]>(
     `sportlab_agendas?select=user_id,events,done,tz&user_id=in.(${users.map(encodeURIComponent).join(",")})`
   );
@@ -48,7 +52,7 @@ async function run(request: Request) {
   if (now.getUTCMinutes() < 5) {
     await supabaseAdminRequest<void>(`sportlab_push_log?sent_at=lt.${new Date(now.getTime() - 3 * 86400000).toISOString()}`, { method: "DELETE" }).catch(() => {});
   }
-  return Response.json({ users: agendas.length, sent });
+  return Response.json({ users: agendas.length, sent, sessionReminders });
 }
 
 export const GET = run;

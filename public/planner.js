@@ -190,7 +190,7 @@
     const raw = atob((b64 + pad64).replace(/-/g, '+').replace(/_/g, '/'));
     return Uint8Array.from(raw, c => c.charCodeAt(0));
   }
-  async function enablePush(ctx) {
+  async function enablePush(ctx, doneMessage) {
     const toast = msg => window.SportlabWellness && window.SportlabWellness.toast && window.SportlabWellness.toast(msg);
     if (iosNeedsInstall()) { toast('On iPhone: tap Share → Add to Home Screen, open Sportlab from there, then turn this on.'); return; }
     if (!pushSupported()) { toast('This browser cannot receive notifications. Try Chrome, or the Sportlab app.'); return; }
@@ -212,7 +212,7 @@
       ctx.state.agenda.push = true;
       ctx.save();
       await sync(ctx);
-      toast('🔔 Notifications on. We will ping you for every item in your plan.');
+      toast(doneMessage || '🔔 Notifications on. We will ping you for every item in your plan.');
       ctx.render();
     } catch (error) {
       toast(error.message || 'Could not turn on notifications.');
@@ -756,5 +756,5 @@
     find: (state, id) => (state.agenda && Array.isArray(state.agenda.events) ? state.agenda.events.find(x => x.id === id) : null)
   };
 
-  window.SportlabPlanner = { render, bind, load, ensure, TYPES, api, selectedDay: () => selected };
+  window.SportlabPlanner = { render, bind, load, ensure, TYPES, api, enablePush, pushSupported, iosNeedsInstall, selectedDay: () => selected };
 })();

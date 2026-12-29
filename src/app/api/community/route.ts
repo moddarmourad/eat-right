@@ -1,8 +1,9 @@
 import {
   cleanGroupInput, cleanMultiline, COMMUNITY_SPORTS, countSince, decodePhoto, deletePhotos, displayNameFor, hasLink,
-  isMember, loadGroup, publicGroup, q, signPhotos, touchGroup, uploadPhoto, UUID,
+  isMember, loadGroup, notifyNewPost, notifyNewSession, notifyRsvp, publicGroup, q, signPhotos, touchGroup, uploadPhoto, UUID,
   type GroupRow, type PostRow, type SessionRow,
 } from "@/lib/server/community";
+import { after } from "next/server";
 import { cleanText } from "@/lib/server/reviews";
 import { getAuthenticatedUser, isSameOriginRequest, supabaseAdminRequest } from "@/lib/server/supabase";
 
@@ -170,12 +171,14 @@ export async function POST(request: Request) {
         return fail("You are posting very fast. Wait a few minutes.", 429);
       }
       const photoPath = photo ? await uploadPhoto(group.id, photo) : null;
+      const author = await displayNameFor(user.id);
       await supabaseAdminRequest<void>("sportlab_group_posts", {
         method: "POST",
         headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ group_id: group.id, user_id: user.id, display_name: await displayNameFor(user.id), body: text, photo_path: photoPath }),
+        body: JSON.stringify({ group_id: group.id, user_id: user.id, display_name: author, body: text, photo_path: photoPath }),
       });
       await touchGroup(group.id);
+      after(() => notifyNewPost(group, user.id, author, text, !!photoPath).catch((e) => console.error("Post alerts failed.", e)));
       return Response.json({ ok: true }, { headers: noStore });
     }
 
@@ -237,6 +240,7 @@ export async function POST(request: Request) {
         body: JSON.stringify({ session_id: rows[0].id, user_id: user.id, display_name: name }),
       });
       await touchGroup(group.id);
+      after(() => notifyNewSession(group, rows[0]).catch((e) => console.error("Session alerts failed.", e)));
       return Response.json({ ok: true }, { headers: noStore });
     }
 
@@ -250,11 +254,13 @@ export async function POST(request: Request) {
         if (session.user_id !== user.id) return fail("Only the host can cancel a session.", 403);
         await supabaseAdminRequest<void>(`sportlab_group_sessions?id=eq.${q(id)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
       } else if (body.going === true) {
+        const name = await displayNameFor(user.id);
         await supabaseAdminRequest<void>("sportlab_session_rsvps", {
           method: "POST",
           headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-          body: JSON.stringify({ session_id: id, user_id: user.id, display_name: await displayNameFor(user.id) }),
+          body: JSON.stringify({ session_id: id, user_id: user.id, display_name: name }),
         });
+        after(() => notifyRsvp(session, name, user.id).catch((e) => console.error("RSVP alert failed.", e)));
       } else {
         await supabaseAdminRequest<void>(
           `sportlab_session_rsvps?session_id=eq.${q(id)}&user_id=eq.${q(user.id)}`,

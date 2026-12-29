@@ -1,5 +1,6 @@
 /** Community: sport groups, a group chat with photos, and training sessions people can join. */
 import { cleanText, REVIEW_SPORTS, shortName } from "@/lib/server/reviews";
+import { sendToSubs } from "@/lib/server/push";
 import { supabaseAdminRequest, supabaseStoragePublicBase, supabaseStorageRequest } from "@/lib/server/supabase";
 
 export const COMMUNITY_SPORTS = ["Boxing", "Muay Thai", "MMA", "BJJ", "Wrestling", "CrossFit", "Hyrox", "Weightlifting", "HIIT"].filter((s) =>
@@ -164,4 +165,92 @@ export async function touchGroup(groupId: string): Promise<void> {
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({ last_activity_at: new Date().toISOString() }),
   });
+}
+
+/* ---------- pop-up notifications ---------- */
+
+interface TzSub { endpoint: string; user_id: string; p256dh: string; auth: string; tz: string | null }
+
+function formatWhen(iso: string, tz: string): string {
+  const zone = (() => { try { new Intl.DateTimeFormat("en-GB", { timeZone: tz }); return tz; } catch { return "Asia/Dubai"; } })();
+  return new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: zone });
+}
+
+/** Claim one log key per user so the same alert never goes out twice; returns the users that were claimed now. */
+async function claim(userIds: string[], keyFor: (userId: string) => string): Promise<string[]> {
+  if (!userIds.length) return [];
+  const rows = await supabaseAdminRequest<{ key: string }[]>("sportlab_push_log?on_conflict=key", {
+    method: "POST",
+    headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
+    body: JSON.stringify(userIds.map((u) => ({ key: keyFor(u) }))),
+  }).catch(() => []);
+  const claimed = new Set(rows.map((r) => r.key));
+  return userIds.filter((u) => claimed.has(keyFor(u)));
+}
+
+/** Send to these users, with the text worked out in each device's own time zone. */
+async function notify(userIds: string[], build: (tz: string) => { title: string; body: string }, tag: string, url: string): Promise<number> {
+  if (!userIds.length) return 0;
+  const subs = await supabaseAdminRequest<TzSub[]>(
+    `sportlab_push_subs?select=endpoint,user_id,p256dh,auth,tz&user_id=in.(${userIds.map(q).join(",")})`
+  );
+  const byTz = new Map<string, TzSub[]>();
+  for (const s of subs) {
+    const tz = s.tz || "Asia/Dubai";
+    byTz.set(tz, [...(byTz.get(tz) ?? []), s]);
+  }
+  let sent = 0;
+  for (const [tz, list] of byTz) sent += await sendToSubs(list, { ...build(tz), tag, url });
+  return sent;
+}
+
+async function memberIds(groupId: string, except: string): Promise<string[]> {
+  const rows = await supabaseAdminRequest<{ user_id: string }[]>(
+    `sportlab_group_members?select=user_id&group_id=eq.${q(groupId)}&user_id=neq.${q(except)}&limit=1000`
+  );
+  return rows.map((r) => r.user_id);
+}
+
+/** A new training session: tell everyone else in the group. */
+export async function notifyNewSession(group: GroupRow, session: SessionRow): Promise<void> {
+  const users = await claim(await memberIds(group.id, session.user_id), (u) => `push:${u}:sess-new:${session.id}`);
+  await notify(users, (tz) => ({
+    title: `📅 New ${group.sport} session in ${group.name}`,
+    body: `${session.display_name}: ${session.title} · ${formatWhen(session.starts_at, tz)}${session.place ? ` · ${session.place}` : ""}. Tap to join.`,
+  }), `sl-sess-${session.id}`, `/?group=${group.id}&gtab=sessions`);
+}
+
+/** Someone said they are going: tell the host. */
+export async function notifyRsvp(session: SessionRow, name: string, userId: string): Promise<void> {
+  if (session.user_id === userId) return;
+  const users = await claim([session.user_id], (u) => `push:${u}:sess-rsvp:${session.id}:${userId}`);
+  await notify(users, () => ({ title: `✅ ${name} is coming`, body: `${name} is joining your session: ${session.title}.` }),
+    `sl-rsvp-${session.id}`, `/?group=${session.group_id}&gtab=sessions`);
+}
+
+/** New chat messages: at most one alert per group per person every 30 minutes, so nobody is flooded. */
+export async function notifyNewPost(group: GroupRow, authorId: string, author: string, text: string, hasPhoto: boolean): Promise<void> {
+  const bucket = Math.floor(Date.now() / (30 * 60_000));
+  const users = await claim(await memberIds(group.id, authorId), (u) => `push:${u}:grp-msg:${group.id}:${bucket}`);
+  const preview = text ? (text.length > 90 ? `${text.slice(0, 89)}…` : text) : hasPhoto ? "📷 Sent a photo" : "";
+  await notify(users, () => ({ title: `💬 ${group.name}`, body: `${author}: ${preview}` }), `sl-grp-${group.id}`, `/?group=${group.id}`);
+}
+
+/** Called by the 5-minute push job: remind everyone going about 1 hour before a session starts. */
+export async function sendSessionReminders(now: Date): Promise<number> {
+  const from = new Date(now.getTime() + 45 * 60_000).toISOString();
+  const to = new Date(now.getTime() + 65 * 60_000).toISOString();
+  const sessions = await supabaseAdminRequest<SessionRow[]>(
+    `sportlab_group_sessions?select=*&hidden=is.false&starts_at=gt.${q(from)}&starts_at=lte.${q(to)}&limit=200`
+  );
+  let sent = 0;
+  for (const s of sessions) {
+    const going = await supabaseAdminRequest<{ user_id: string }[]>(`sportlab_session_rsvps?select=user_id&session_id=eq.${q(s.id)}`);
+    const users = await claim(going.map((g) => g.user_id), (u) => `push:${u}:sess-soon:${s.id}`);
+    sent += await notify(users, (tz) => ({
+      title: `⏰ Training in 1 hour: ${s.title}`,
+      body: `${formatWhen(s.starts_at, tz)}${s.place ? ` · ${s.place}` : ""}. See you there!`,
+    }), `sl-soon-${s.id}`, `/?group=${s.group_id}&gtab=sessions`);
+  }
+  return sent;
 }
