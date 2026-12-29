@@ -212,3 +212,17 @@ export function publicUser(user: SupabaseUser) {
     name: typeof name === "string" ? name : "",
   };
 }
+
+/** Supabase Storage with the service role (server only), e.g. object/<bucket>/<path>. */
+export async function supabaseStorageRequest(path: string, init: RequestInit = {}): Promise<Response> {
+  const url = supabaseUrl();
+  const serviceRoleKey = getServiceRoleKey();
+  const headers = new Headers(init.headers);
+  headers.set("apikey", serviceRoleKey);
+  if (serviceRoleKey.startsWith("eyJ")) headers.set("Authorization", `Bearer ${serviceRoleKey}`);
+  return fetch(`${url}/storage/v1/${path}`, { ...init, headers, cache: "no-store" });
+}
+
+export function supabaseStoragePublicBase(): string {
+  return `${supabaseUrl()}/storage/v1`;
+}

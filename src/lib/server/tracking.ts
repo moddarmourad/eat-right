@@ -26,6 +26,10 @@ export const trackedEvents = [
   "view_food_diary",
   // Invite a friend (share sheet, WhatsApp or copied link).
   "invite_shared",
+  "group_created",
+  "group_joined",
+  "community_post",
+  "session_scheduled",
 ] as const;
 
 export type TrackedEvent = (typeof trackedEvents)[number];

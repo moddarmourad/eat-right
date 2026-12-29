@@ -218,6 +218,7 @@
           <button role="tab" data-tab="clients" aria-selected="false">Clients<span class="count" id="count-clients"></span></button>
           <button role="tab" data-tab="payments" aria-selected="false">Payments<span class="count" id="count-payments"></span></button>
           <button role="tab" data-tab="reviews" aria-selected="false">Reviews<span class="count" id="count-reviews"></span></button>
+          <button role="tab" data-tab="community" aria-selected="false">Community<span class="count" id="count-community"></span></button>
           <button role="tab" data-tab="usage" aria-selected="false">App usage</button>
         </nav>
       </div>
@@ -279,6 +280,13 @@
         <div class="page-head"><h1>Reviews</h1><p>Reviews written by members in the app. Nothing appears on getsportlab.com until you approve it. Editing a review sends it back here.</p></div>
         <div class="chips" id="review-filters" role="group" aria-label="Filter reviews" style="margin-bottom:14px"></div>
         <div class="list" id="review-list"><p class="empty">Loading…</p></div>
+      </section>
+
+      <!-- COMMUNITY -->
+      <section data-page="community" hidden>
+        <div class="page-head"><h1>Community</h1><p>Group chats in the app. A post is hidden automatically once 3 people report it. You can hide, restore or delete any post, and hide whole groups.</p></div>
+        <div class="chips" id="community-filters" role="group" aria-label="Filter community" style="margin-bottom:14px"></div>
+        <div class="list" id="community-list"><p class="empty">Loading…</p></div>
       </section>
 
       <!-- USAGE -->
@@ -433,6 +441,7 @@
         if (page === 'payments') renderPayments();
         if (page === 'usage') renderUsage();
         if (page === 'reviews' || reviews === null) loadReviews();
+        if (page === 'community' || community === null) loadCommunity();
         if (openClientId) openClient(openClientId);
       }
 
@@ -635,6 +644,64 @@
           toast({ approve: 'Approved. It shows on the website within a minute.', hide: 'Hidden from the website.', delete: 'Review deleted.' }[action]);
           await loadReviews();
         } catch (e) { toast((e && e.message) || 'Could not update the review.'); btn.disabled = false; }
+      }
+
+      /* ---------- Community ---------- */
+      let community = null, communityFilter = 'reported';
+      const COMMUNITY_FILTERS = [['reported', 'Reported'], ['posts', 'All posts'], ['groups', 'Groups']];
+      async function loadCommunity() {
+        try {
+          const res = await fetch('/api/admin/community', { cache: 'no-store' });
+          if (res.status === 401) { show('login'); return; }
+          const body = await res.json();
+          if (!res.ok) throw new Error(body.error);
+          community = body;
+        } catch { community = community || { posts: [], groups: [] }; toast('Could not load the community.'); }
+        const reported = community.posts.filter(p => p.reports > 0).length;
+        $('count-community').textContent = reported ? fmt(reported) : '';
+        if (page === 'community') renderCommunity();
+      }
+      function renderCommunity() {
+        const reported = community.posts.filter(p => p.reports > 0);
+        const counts = { reported: reported.length, posts: community.posts.length, groups: community.groups.length };
+        $('community-filters').innerHTML = COMMUNITY_FILTERS.map(([k, label]) => `<button class="chip" type="button" aria-pressed="${k === communityFilter}" data-cf="${k}">${esc(label)} ${fmt(counts[k] || 0)}</button>`).join('');
+        $('community-filters').querySelectorAll('[data-cf]').forEach(b => { b.onclick = () => { communityFilter = b.getAttribute('data-cf'); renderCommunity(); }; });
+        let html = '';
+        if (communityFilter === 'groups') {
+          html = community.groups.map(g => `
+            <div class="review">
+              <div class="top-line"><strong dir="auto">${esc(g.name)}</strong><span class="pill ${g.hidden ? 'hidden' : 'completed'}">${g.hidden ? 'Hidden' : '✓ Live'}</span></div>
+              <div class="meta">${esc(g.sport)}${g.city ? ` · ${esc(g.city)}` : ''} · ${fmt(g.members)} members${g.official ? ' · Official' : ''} · created ${esc(ago(g.at))}</div>
+              <div class="acts"><button class="btn btn-ghost" type="button" data-ca="${g.hidden ? 'show' : 'hide'}" data-kind="group" data-id="${esc(g.id)}">${g.hidden ? 'Show group' : 'Hide group'}</button></div>
+            </div>`).join('');
+        } else {
+          const list = communityFilter === 'reported' ? reported : community.posts;
+          html = list.map(p => `
+            <div class="review">
+              <div class="top-line"><span class="meta">${esc(p.group)}</span><span class="pill ${p.hidden ? 'hidden' : 'completed'}">${p.hidden ? 'Hidden' : '✓ Visible'}${p.reports ? ` · ${fmt(p.reports)} report${p.reports === 1 ? '' : 's'}` : ''}</span></div>
+              ${p.photo ? `<a href="${esc(p.photo)}" target="_blank" rel="noopener"><img src="${esc(p.photo)}" alt="Posted photo" style="max-height:220px;border-radius:12px"></a>` : ''}
+              ${p.text ? `<p class="text" dir="auto" style="white-space:pre-wrap">${esc(p.text)}</p>` : ''}
+              <div class="meta">${esc(p.name)} · ${esc(ago(p.at))}</div>
+              <div class="acts">
+                <button class="btn btn-ghost" type="button" data-ca="${p.hidden ? 'show' : 'hide'}" data-kind="post" data-id="${esc(p.id)}">${p.hidden ? 'Show again' : 'Hide'}</button>
+                <button class="btn btn-danger" type="button" data-ca="delete" data-kind="post" data-id="${esc(p.id)}">Delete</button>
+              </div>
+            </div>`).join('');
+        }
+        $('community-list').innerHTML = html || `<p class="empty">${communityFilter === 'reported' ? 'Nothing reported. Posts people report show up here.' : 'Nothing here yet.'}</p>`;
+        $('community-list').querySelectorAll('[data-ca]').forEach(b => { b.onclick = () => communityAction(b.getAttribute('data-id'), b.getAttribute('data-kind'), b.getAttribute('data-ca'), b); });
+      }
+      async function communityAction(id, kind, action, btn) {
+        if (action === 'delete' && !confirm('Delete this post for good?')) return;
+        btn.disabled = true;
+        try {
+          const res = await fetch('/api/admin/community', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, kind, action }) });
+          const body = await res.json().catch(() => ({}));
+          if (res.status === 401) { show('login'); return; }
+          if (!res.ok) throw new Error(body.error);
+          toast({ hide: 'Hidden from the app.', show: 'Visible again.', delete: 'Post deleted.' }[action]);
+          await loadCommunity();
+        } catch (e) { toast((e && e.message) || 'Could not update.'); btn.disabled = false; }
       }
 
       /* ---------- Payments ---------- */
