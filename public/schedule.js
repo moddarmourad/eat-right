@@ -163,7 +163,7 @@
         }).join('')}</div>
       </div>
       ${locked
-        ? `<p class="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-sm text-amber-200">${esc(f.sport)} isn't active on your account${ctx.inPlayApp ? '' : '. Unlock it on the Train tab, or pick Weightlifting or HIIT there, which are free'}.</p>`
+        ? `<p class="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-sm text-amber-200">${esc(f.sport)} isn't active on your account${ctx.inPlayApp ? '' : '. Unlock it on the Train tab'}.</p>`
         : ''}
       <div class="flex flex-wrap gap-2">
         <button type="button" data-mplan-create ${locked || !days.length ? 'disabled' : ''} class="rounded-xl bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50">Create my ${esc(monthName(month))} plan</button>

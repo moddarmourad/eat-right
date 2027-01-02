@@ -2,7 +2,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sportlab — Boxing, Muay Thai &amp; MMA Workouts, Round Timer &amp; Food Tracker | UAE</title>
-  <meta name="description" content="Sportlab builds fight-ready workouts for boxing, Muay Thai, MMA, BJJ, wrestling, CrossFit, Hyrox, HIIT and weightlifting, at home or in the gym. Guided rounds with a real bell, a new training plan every month, calorie targets and weight tracking. Start free.">
+  <meta name="description" content="Sportlab builds fight-ready workouts for boxing, Muay Thai, MMA, BJJ, wrestling, CrossFit, Hyrox, HIIT and weightlifting, at home or in the gym. Guided rounds with a real bell, a new training plan every month, calorie targets and weight tracking. AED 50 for 6 months, all 9 sports.">
   <link rel="canonical" href="https://getsportlab.com/">
   <link rel="alternate" hreflang="en" href="https://getsportlab.com/">
   <link rel="alternate" hreflang="x-default" href="https://getsportlab.com/">
@@ -12,7 +12,7 @@
   <meta property="og:site_name" content="Sportlab">
   <meta property="og:url" content="https://getsportlab.com/">
   <meta property="og:title" content="Sportlab — Train like a fighter">
-  <meta property="og:description" content="Workouts for boxing, Muay Thai, MMA and BJJ, guided rounds with a real bell, monthly training plans and weight tracking. Start free at getsportlab.com.">
+  <meta property="og:description" content="Workouts for boxing, Muay Thai, MMA and BJJ, guided rounds with a real bell, monthly training plans and weight tracking. AED 50 for 6 months, all 9 sports, at getsportlab.com.">
   <meta property="og:image" content="https://getsportlab.com/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -23,7 +23,7 @@
   <meta name="twitter:description" content="Fight workouts, guided rounds with a real bell, food tracking and friends leaderboards.">
   <meta name="twitter:image" content="https://getsportlab.com/og.jpg">
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
-  <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "Organization", "@id": "https://getsportlab.com/#org", "name": "Sportlab", "url": "https://getsportlab.com/", "logo": "https://getsportlab.com/icons/icon-512.png", "areaServed": "AE"}, {"@context": "https://schema.org", "@type": "WebSite", "@id": "https://getsportlab.com/#website", "name": "Sportlab", "alternateName": ["Sport Lab", "getsportlab"], "url": "https://getsportlab.com/", "inLanguage": "en", "publisher": {"@id": "https://getsportlab.com/#org"}}, {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sportlab", "applicationCategory": "HealthApplication", "applicationSubCategory": "Fitness", "operatingSystem": "Web, Android, iOS", "url": "https://getsportlab.com/", "image": "https://getsportlab.com/og.jpg", "description": "Fight-ready workouts for boxing, Muay Thai, MMA, BJJ, wrestling, CrossFit, Hyrox, HIIT and weightlifting, with a guided round timer, monthly training plans, calorie targets, weight tracking and friends leaderboards.", "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "AED"}, {"@type": "Offer", "name": "Membership, all sports (6 months)", "price": "50", "priceCurrency": "AED"}], "publisher": {"@id": "https://getsportlab.com/#org"}}]</script>
+  <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "Organization", "@id": "https://getsportlab.com/#org", "name": "Sportlab", "url": "https://getsportlab.com/", "logo": "https://getsportlab.com/icons/icon-512.png", "areaServed": "AE"}, {"@context": "https://schema.org", "@type": "WebSite", "@id": "https://getsportlab.com/#website", "name": "Sportlab", "alternateName": ["Sport Lab", "getsportlab"], "url": "https://getsportlab.com/", "inLanguage": "en", "publisher": {"@id": "https://getsportlab.com/#org"}}, {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sportlab", "applicationCategory": "HealthApplication", "applicationSubCategory": "Fitness", "operatingSystem": "Web, Android, iOS", "url": "https://getsportlab.com/", "image": "https://getsportlab.com/og.jpg", "description": "Fight-ready workouts for boxing, Muay Thai, MMA, BJJ, wrestling, CrossFit, Hyrox, HIIT and weightlifting, with a guided round timer, monthly training plans, calorie targets, weight tracking and friends leaderboards.", "offers": [{"@type": "Offer", "name": "Membership, all sports (6 months)", "price": "50", "priceCurrency": "AED"}], "publisher": {"@id": "https://getsportlab.com/#org"}}]</script>
   <meta name="theme-color" content="#020617">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -938,7 +938,7 @@
         'Weightlifting', 'HIIT', 'Muay Thai', 'BJJ', 'MMA', 'Wrestling', 'Boxing', 'CrossFit', 'Hyrox'
       ];
 
-      const paidDisciplines = new Set(['Muay Thai', 'BJJ', 'MMA', 'Wrestling', 'Boxing', 'CrossFit', 'Hyrox']);
+      const paidDisciplines = new Set(['Weightlifting', 'HIIT', 'Muay Thai', 'BJJ', 'MMA', 'Wrestling', 'Boxing', 'CrossFit', 'Hyrox']);
       const equipmentOptions = window.SportlabWorkouts.EQUIPMENT;
       state.workouts = state.workouts.filter(workout => workoutDisciplines.includes(workout.sport));
       // A notification can open a tab directly (?tab=plan).
@@ -1284,10 +1284,47 @@
           </div>`).join('')}</div>`;
       }
 
+      // The website offers the installable app: Chrome/Android get a one-tap install, iPhone gets the Share steps.
+      let installPrompt = null;
+      window.addEventListener('beforeinstallprompt', event => {
+        event.preventDefault();
+        installPrompt = event;
+        if (state.activeTab === 'workouts') render();
+      });
+      window.addEventListener('appinstalled', () => { installPrompt = null; if (state.activeTab === 'workouts') render(); });
+      function appIsInstalled() {
+        return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      }
+      function renderGetApp() {
+        if (inPlayApp || appIsInstalled()) return '';
+        const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const steps = ios
+          ? `<ol class="mt-4 grid gap-2 text-sm text-slate-200 sm:grid-cols-3">
+              <li class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><b class="text-cyan-300">1.</b> Open getsportlab.com in Safari</li>
+              <li class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><b class="text-cyan-300">2.</b> Tap the Share button at the bottom</li>
+              <li class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><b class="text-cyan-300">3.</b> Tap <b>Add to Home Screen</b></li>
+            </ol>`
+          : installPrompt
+            ? `<button type="button" data-install-app class="mt-4 rounded-xl bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-300">📲 Install the app</button>`
+            : `<p class="mt-4 text-sm leading-6 text-slate-300">On Android, open getsportlab.com in Chrome, tap the ⋮ menu, then <b>Install app</b> or <b>Add to Home screen</b>.</p>`;
+        return `
+            <section id="get-app" class="scroll-mt-40 rounded-3xl border border-slate-800 bg-slate-900 p-6 sm:p-8">
+              <div class="flex items-center gap-4">
+                <img src="/icons/icon-192.png" alt="" width="56" height="56" class="h-14 w-14 rounded-2xl">
+                <div>
+                  <p class="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Sportlab app</p>
+                  <h2 class="mt-1 font-display text-2xl font-bold text-white">Get the app on your phone</h2>
+                </div>
+              </div>
+              <p class="mt-3 text-sm leading-6 text-slate-300">It opens full screen from your home screen, with the round bell, reminders and your plan one tap away. Same account, same membership.</p>
+              ${steps}
+            </section>`;
+      }
+
       function renderMembershipCard() {
         const active = Array.from(ownedDisciplines);
         const perks = [
-          ['🥊', 'Pro discipline plans', 'Boxing, Muay Thai, MMA, BJJ, Wrestling, CrossFit or Hyrox. Fresh workouts every time, for beginner to advanced, at home or in the gym.'],
+          ['🥊', 'Pro discipline plans', 'Weightlifting, HIIT, Boxing, Muay Thai, MMA, BJJ, Wrestling, CrossFit or Hyrox. Fresh workouts every time, for beginner to advanced, at home or in the gym.'],
           ['🔔', 'Guided round timer', 'Real fight rounds and 40/20-style intervals picked for your sport and level, with a boxing bell at every round.'],
           ['📅', 'A new plan every month', 'A fresh one-month training schedule for your sport and training days, made for you at the start of each month.'],
           ['⚖️', 'Weight and calories', 'Log your weight to see your progress, and get your daily calories and protein worked out for your goal.'],
@@ -1311,7 +1348,7 @@
                   </li>`).join('')}
                 <li class="flex gap-3 rounded-2xl border border-dashed border-slate-700 p-4 sm:col-span-2">
                   <span class="text-2xl leading-none" aria-hidden="true">✓</span>
-                  <span><span class="block font-semibold text-white">Always free</span><span class="mt-1 block text-sm leading-6 text-slate-300">Weightlifting and HIIT plans, calorie targets, weight tracking, water, reminders and the friends leaderboard.</span></span>
+                  <span><span class="block font-semibold text-white">Also in the app</span><span class="mt-1 block text-sm leading-6 text-slate-300">Calorie targets, weight tracking, water, reminders, Groups and the friends leaderboard.</span></span>
                 </li>
               </ul>
               <div class="mt-6 flex flex-wrap items-center gap-3">
@@ -1334,7 +1371,7 @@
         'CrossFit': { icon: '🔥', tag: 'WODs' },
         'Hyrox': { icon: '🏃', tag: 'Race fit' }
       };
-      // Free disciplines and active memberships first, so the usual pick is one tap away.
+      // Active memberships first, so the usual pick is one tap away.
       function orderedDisciplines() {
         const rank = sport => ownedDisciplines.has(sport) ? 0 : paidDisciplines.has(sport) ? 2 : 1;
         return workoutDisciplines.slice().sort((a, b) => rank(a) - rank(b));
@@ -1404,7 +1441,7 @@
             </div>
             <div class="sl-h2-cards">
               <div class="sl-h2-card sl-h2-sports">
-                ${memberCount ? `<b>${memberCount >= 1000 ? (memberCount / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : memberCount}+</b><span>People training with us</span>` : `<b>9 sports</b><span>Free to start</span>`}
+                ${memberCount ? `<b>${memberCount >= 1000 ? (memberCount / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : memberCount}+</b><span>People training with us</span>` : `<b>9 sports</b><span>AED 50 · 6 months</span>`}
                 <div class="sl-h2-avatars" aria-hidden="true"><i>🥊</i><i>🦵</i><i>🥋</i><i>🏃</i><i class="plus">+</i></div>
               </div>
             </div>
@@ -1434,7 +1471,7 @@
                 const meta = SPORT_META[sport] || { icon: '🏅', tag: '' };
                 const paid = paidDisciplines.has(sport);
                 const owned = ownedDisciplines.has(sport);
-                const badge = !paid ? '<span class="text-emerald-300">Free</span>' : owned ? '<span class="text-cyan-300">Active</span>' : inPlayApp ? '<span class="text-slate-500">🔒 Locked</span>' : '<span class="text-slate-400">🔒 Members</span>';
+                const badge = !paid ? '<span class="text-emerald-300">Included</span>' : owned ? '<span class="text-cyan-300">Active</span>' : inPlayApp ? '<span class="text-slate-500">🔒 Locked</span>' : '<span class="text-slate-400">🔒 Members</span>';
                 const slug = sport.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                 const art = SPORT_PHOTOS.has(slug)
                   ? `<img class="sl-pcard-img" src="/media/sports/${slug}.webp" alt="" width="264" height="352" decoding="async" ${index < 3 ? 'fetchpriority="low"' : 'loading="lazy"'}>`
@@ -1540,7 +1577,7 @@
         const canRenew = isOwned && !inPlayApp && left <= RENEW_WINDOW_DAYS;
         const paidNote = isOwned
           ? `Active until ${esc(expiryDate(selectedSport))} · ${left} day${left === 1 ? '' : 's'} left.${canRenew ? ' Renew now to add 6 more months.' : inPlayApp ? '' : ` You can renew in the last ${RENEW_WINDOW_DAYS} days.`}`
-          : inPlayApp ? 'This discipline is not active on your account. Weightlifting and HIIT are free to use.'
+          : inPlayApp ? 'This discipline is not active on your account.'
           : wasMember ? `Your membership ended on ${esc(expiryDate(selectedSport))}. Pay AED 50 to unlock every sport for another 6 months.`
           : 'AED 50 unlocks every sport for 6 months, with a new training plan each month. Paid securely with Ziina, no automatic charges.';
         const workouts = state.workouts;
@@ -1572,6 +1609,7 @@
               `).join('') : '<div class="rounded-2xl border border-dashed border-slate-700 bg-slate-900 p-8 text-center"><p class="font-semibold text-white">No workouts logged yet</p><p class="mt-1 text-sm text-slate-400">Pick a discipline above and tap Start. Your sessions show up here.</p></div>'}
             </section>
             ${!newcomer && !inPlayApp && !ownedDisciplines.size ? renderMembershipCard() : ''}
+            ${renderGetApp()}
             <div class="pt-2">${window.SportlabWellness.renderStoreBadges(diaryCtx)}</div>
           </div>
         `;
@@ -1910,6 +1948,15 @@
             if (card) card.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
           };
         });
+        document.querySelectorAll('[data-install-app]').forEach(button => {
+          button.onclick = async () => {
+            if (!installPrompt) return;
+            const prompt = installPrompt; installPrompt = null;
+            prompt.prompt();
+            try { await prompt.userChoice; } catch (error) { /* dismissed */ }
+            render();
+          };
+        });
         document.querySelectorAll('[data-scroll-to-builder]').forEach(button => {
           button.onclick = () => {
             const builder = document.getElementById('workout-builder');
@@ -2140,7 +2187,7 @@
           .map(m => [m.discipline, { expiresAt: m.expiresAt, active: m.active === true }]));
         // Open on a discipline they can train, rather than a locked one.
         const current = state.workoutForm.sport;
-        // Also when they never picked one themselves: a Boxing member should open on Boxing, not the free default.
+        // Also when they never picked one themselves: a Boxing member should open on Boxing, not the default.
         if (ownedDisciplines.size && !ownedDisciplines.has(current) && (paidDisciplines.has(current) || !state.sportPicked)) {
           state.workoutForm.sport = workoutDisciplines.find(sport => ownedDisciplines.has(sport)) || current;
         }

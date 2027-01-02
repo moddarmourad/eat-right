@@ -4,7 +4,7 @@ import { isOwner } from "@/lib/server/owner";
 import { getUserEntitlements } from "@/lib/server/purchases";
 import { getAuthenticatedUser, isSameOriginRequest, supabaseAdminRequest } from "@/lib/server/supabase";
 
-const FREE_SPORTS = ["Weightlifting", "HIIT"];
+const FREE_SPORTS: string[] = [];
 const MAX_CONTEXT = 16000;
 
 /** Server-side health test with the cron secret. */

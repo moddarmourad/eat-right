@@ -947,7 +947,7 @@
         body.innerHTML = `
           <div class="py-6 text-center space-y-3">
             <p class="text-3xl" aria-hidden="true">🔐</p>
-            <p class="text-sm text-slate-200">Sign in to scan your meals. It is free.</p>
+            <p class="text-sm text-slate-200">Sign in to scan your meals.</p>
             <button type="button" id="scan-signin" class="sl-btn rounded-xl bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950">Sign in</button>
           </div>`;
         body.querySelector('#scan-signin').onclick = () => {

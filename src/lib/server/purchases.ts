@@ -3,6 +3,8 @@ import { sendMembershipConfirmedEmail } from "@/lib/server/email";
 import { supabaseAdminRequest } from "@/lib/server/supabase";
 
 export const paidDisciplines = [
+  "Weightlifting",
+  "HIIT",
   "Muay Thai",
   "BJJ",
   "MMA",

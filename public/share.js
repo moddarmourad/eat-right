@@ -6,7 +6,7 @@
   function message(opts, sport) {
     const s = sport ? `Just finished a ${sport} session on Sportlab 🥊 ` : '';
     const offer = opts && opts.noPrice ? 'Workouts for Boxing, Muay Thai, BJJ, Hyrox and more, with a new plan every month.'
-      : 'Boxing, Muay Thai, BJJ, Hyrox and more, with a new plan every month. AED 50 for 6 months, and you can start free.';
+      : 'Boxing, Muay Thai, BJJ, Hyrox and more, with a new plan every month. AED 50 for 6 months, all 9 sports.';
     return `${s}Train with me on Sportlab: ${offer} ${URL_}`;
   }
   async function share(opts, sport) {

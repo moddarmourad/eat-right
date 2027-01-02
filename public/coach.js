@@ -47,7 +47,7 @@
     const m = state.macroInputs || null;
     const wellness = window.SportlabWellness;
     return {
-      member: { firstName: firstName(ctx), memberships: [...ctx.ownedDisciplines], freeSports: ['Weightlifting', 'HIIT'] },
+      member: { firstName: firstName(ctx), memberships: [...ctx.ownedDisciplines], freeSports: [] },
       now: {
         date: today,
         weekday: new Date().toLocaleDateString('en-GB', { weekday: 'long' }),

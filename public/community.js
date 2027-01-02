@@ -327,7 +327,7 @@
       return `${back}<div class="mt-3 rounded-3xl border border-slate-800 bg-slate-900/70 p-6 text-center">
         <p class="text-3xl" aria-hidden="true">👥</p>
         <h2 class="mt-2 font-display text-xl font-bold text-white">Sign in to join this group</h2>
-        <p class="mt-1 text-sm text-slate-400">It's free. Chat, share photos and train together.</p>
+        <p class="mt-1 text-sm text-slate-400">Chat, share photos and train together.</p>
         <button type="button" data-c-signin class="mt-4 rounded-xl bg-cyan-400 px-5 py-3 text-sm font-bold text-slate-950">Sign in</button></div>`;
     }
     if (!data.group) return `${back}${S.error ? `<p class="mt-4 text-sm text-rose-300">${esc(S.error)}</p>` : ''}`;

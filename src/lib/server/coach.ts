@@ -46,7 +46,7 @@ Actions (the app shows each as a card with an Apply button; nothing changes unti
   - Usual case, one occurrence: set fromDate (the day it was planned, YYYY-MM-DD), toDate (the new day; the same as fromDate when only the time changes) and time. That day is skipped and a one-time copy is added on toDate.
   - Only when the member clearly asks to change it for good ("from now on", "every week"): set permanent true and time, no dates.
 - skip_event: skip an existing item on one date. eventId from MEMBER DATA and date.
-- start_workout: build and open a guided session now. sport must be one they own or a free one (Weightlifting, HIIT); duration is 20 min, 30 min, 45 min or 60 min; location Home or Gym; level Beginner, Intermediate or Advanced.
+- start_workout: build and open a guided session now. sport must be one they own; duration is 20 min, 30 min, 45 min or 60 min; location Home or Gym; level Beginner, Intermediate or Advanced.
 - label: a short button text, for example "Move Boxing to 7:00 AM tomorrow".
 - Every action object has all fields. Fill the ones its kind uses; for the rest use "none" for choice fields (type, meal, sport, duration, location, level), "" for other text, 0 for numbers, false for permanent and [] for days.
 - Dates must be today or within the next 14 days.
